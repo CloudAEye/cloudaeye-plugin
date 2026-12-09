@@ -10,7 +10,8 @@ critical only is a failure they cannot see.
 
 The answer then carries `min_severity`, and `held_back` counts what sat below the floor. **Report
 both.** "No findings" and "no findings at or above critical, and four below it" are different
-answers. A flag always wins over a floor in the team's settings.
+answers. A flag always wins over the team's minimum severity: put it in `findings_policy` too, as step 3
+says.
 
 ## Model options (this run only; they never change saved settings)
 

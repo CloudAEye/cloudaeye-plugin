@@ -111,25 +111,30 @@ directory and ask again. With the argument `rules`, go straight to step 6.
 ### 5. One section at a time
 
 `RS show` with `directory` = `DIR`, and go through its `result.settings` section by section, in
-this order (the LLM and Triage PRs only at the root — `show` leaves them out elsewhere):
+this order (the LLM, learning from feedback and Triage PRs only at the root — `show` leaves them out
+elsewhere):
 
 | # | Section | Settings (key) |
 |---|---|---|
-| 1 | Ultrareview — risk-tier approval | Risk tiers (`ultrareview.risk_tiers`) — true or false, false by default. On, an Elevated or Critical change always gets a human review, and the report recommends its code owner (Elevated) or its expert and the Security team (Critical) beside the reviewer the human review policy assigns (section 4). Low and Standard are left to the other checks |
-| 2 | Ultrareview — checks | PR checklist (`ultrareview.checks.checklist`), Bugs (`ultrareview.checks.bugs`), Security (`ultrareview.checks.security`), AI slop score (`ultrareview.checks.slop`), Risk score (`ultrareview.checks.risk`), Architecture (`ultrareview.checks.architecture`), Control flow (`ultrareview.checks.control_flow`), Task check (`ultrareview.checks.task`) — true or false |
-| 3 | Ultrareview — limits | Risk score (`ultrareview.limits.risk`), AI slop score (`ultrareview.limits.slop`) — 0 to 100; Review severity (`ultrareview.limits.severity`) — medium or low |
-| 4 | Ultrareview — human review policy | Auto-assign human reviewer (`ultrareview.assign_reviewers`) — true or false; Max human reviewers to assign (`ultrareview.max_reviewers`) — 1, 2 or 3, 1 by default; Instructions (`ultrareview.instructions`) — one paragraph in plain words |
-| 5 | Review | Severity floor (`review.severity_floor`) — all, critical, high, medium, low; Paths never reviewed (`review.skip`) |
+| 1 | Ultrareview — checks | PR checklist (`ultrareview.checks.checklist`), Bugs (`ultrareview.checks.bugs`), Security (`ultrareview.checks.security`), AI slop score (`ultrareview.checks.slop`), Risk score (`ultrareview.checks.risk`), Architecture (`ultrareview.checks.architecture`), Control flow (`ultrareview.checks.control_flow`), Task check (`ultrareview.checks.task`) — true or false |
+| 2 | Ultrareview — limits | Risk score (`ultrareview.limits.risk`), AI slop score (`ultrareview.limits.slop`) — 0 to 100; Review severity (`ultrareview.limits.severity`) — medium or low |
+| 3 | Ultrareview — human review policy | Auto-assign human reviewer (`ultrareview.assign_reviewers`) — true or false; Max human reviewers to assign (`ultrareview.max_reviewers`) — 1, 2 or 3, 1 by default; Instructions (`ultrareview.instructions`) — one paragraph in plain words |
+| 4 | Ultrareview — risk-tier approval | Risk tiers (`ultrareview.risk_tiers`) — true or false, false by default. On, an Elevated or Critical change always gets a human review, and the report recommends its code owner (Elevated) or its expert and the Security team (Critical) beside the reviewer the human review policy assigns (section 3). Low and Standard are left to the other checks |
+| 5 | Findings shown — one section for inspect, security and review | Fix priority (`findings.fix_priority`) — any of Urgent, Important, Recommended, Optional, Urgent always shown; Minimum severity (`findings.min_severity`) — critical, high, medium, low or info; Match (`findings.match`) — all (a finding passes every test) or any (one); Review categories — a line each, true shows its findings and false hides them: `findings.categories.<key>` (the category's name as the template writes it, like Logic Errors, or its key, like `logic_error`). Each left out follows the console's Posted comments setting; write only the categories the team changes |
 | 6 | Review — LLM | LLM (`review.llm`) — CloudAEye or your own; Provider (`review.provider`) — your own only; Model (`review.model`) — one name; Model inversion (`review.invert_model`) — true or false; your own key is saved in the console, never in this file |
-| 7 | Control flow | Effort (`control_flow.effort`) — low, medium or high; Across repositories (`control_flow.cross_repo`) — true or false |
-| 8 | Triage PRs | OKRs (`triage.okrs`) — text, or a file in the repository |
+| 7 | Review — paths never reviewed and learning from feedback | Skip (`review.skip`) — one path or pattern a line; Learn from feedback (`review.learning.enabled`) — true or false; Duration (`review.learning.duration_days`) — 7 to 365 days |
+| 8 | Control flow | Effort (`control_flow.effort`) — low, medium or high; Across repositories (`control_flow.cross_repo`) — true or false |
+| 9 | Triage PRs | OKRs (`triage.okrs`) — text, or a file in the repository |
 
 For each section print a short table — **Setting | Now | Options** — where *Now* is the
 setting's `value` (a list one item a line); otherwise its `inherited` value followed by
 *(from <inherited_from>)*; otherwise its `default`, followed by *(default)* unless it is
 *none* or *CloudAEye's own check*, which stand alone — never a number for that check.
-*Options* is the row's `options` joined with *or*. Under the table, one line of what the
-section means:
+*Options* is the row's `options` joined with *or*. In section 5 the table holds Fix
+priority, Minimum severity and Match only; the review categories follow it as one line, never
+a row each: *Review categories: every one shown, as the console has it*, or what is set, as
+*Hidden: Code Clarity, Naming Consistency · Shown: Performance* with *(from <inherited_from>)*
+after an inherited one. Under the table, one line of what the section means:
 
 1. *A check set to false is not run. With Bugs, Security, AI slop score or Risk score
    false, nothing is approved automatically.*
@@ -142,18 +147,25 @@ section means:
    paragraph in plain words, for example "Changes under `services/payments/` always need
    two humans." They can ask for more review, never less; team names are the ones in the
    Teams section of .OWNERS.md; a directory's instructions add to the root's.*
-4. *The floor applies to /cloudaeye:inspect, /security and /review when you give no
-   level; ultrareview ignores it. Paths never reviewed are relative to this directory
-   and left out of the change before it is reviewed, before a commit only.*
-5. *Which models review the code, for the review commands and ultrareview's review.
+4. *Risk tiers are ultrareview's: on, an Elevated or Critical change always gets a human
+   review, and the report recommends who else should look. They hide no finding.*
+5. *Which findings /cloudaeye:inspect, /security and /review show: one setting for all
+   three, laid over the console's Posted comments. A finding hidden here is not shown and
+   not mentioned. A severity option on a command wins for that run. Ultrareview's verdict
+   and the scores read every finding.*
+6. *Which models review the code, for the review commands and ultrareview's review.
    CloudAEye uses CloudAEye's models; your own uses your account with a provider. The key
    never goes in this file: the team saves it in the console (Settings → LLM → Bring your own
    LLM). Model inversion: when AI
    authorship is detected, a different model family reviews the code; a Model or Provider
    set here wins over it. Left out, each uses the console's setting.*
-6. *How much effort the control-flow map spends following calls, and whether it looks
+7. *Paths never reviewed are relative to this directory and left out of the change before
+   it is reviewed, before a commit only. Learning from feedback (top-level file only): the
+   review learns from your team's thumbs up and down on its comments, over the days you
+   set. Left out, each follows the console.*
+8. *How much effort the control-flow map spends following calls, and whether it looks
    for callers in your other repositories.*
-7. *The key results /cloudaeye:triage-prs weighs each pull request against.*
+9. *The key results /cloudaeye:triage-prs weighs each pull request against.*
 
 Then ask: *Change anything here? Reply in your own words ("risk 40, slop 50", "turn
 off architecture"), "next" to keep it as it is, or "done" to finish.*

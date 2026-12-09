@@ -158,7 +158,7 @@ def test_the_options_beside_a_setting_survive_setting_it_and_commenting_it_out_a
     ce(repo, "set", "ultrareview.checks.security=off")
     column = _line(repo, "<!-- - Bugs:").index("<!-- true")
     line = _line(repo, "- Security:")
-    assert line.startswith("- Security: false ") and line.endswith("<!-- true | false. Includes leaked secrets -->")
+    assert line.startswith("- Security: false ") and line.endswith("<!-- true | false. Security issues, including leaked secrets -->")
     assert line.index("<!-- true") == column, "the options stay in their column"
     ce(repo, "set", "ultrareview.checks.security=-")
     line = _line(repo, "<!-- - Security:")
@@ -247,6 +247,9 @@ def test_with_cloudaeyes_models_a_provider_is_left_out_and_said(repo):
 def test_the_template_lists_every_setting_commented_out_with_its_options_beside_it(repo):
     template = (ROOT / "resources" / "config" / "config.md").read_text(encoding="utf-8")
     for s in CFG.SETTINGS:
+        if s.hidden:                     # read from an older file, never offered
+            assert f"- {s.label}:" not in template, s.key
+            continue
         if s.kind in ("list", "paragraph"):
             assert f"<!-- - {s.label}:" in template, s.key
             continue
@@ -564,3 +567,67 @@ def test_the_key_goes_nowhere_but_https_or_this_machine(repo, key_route, monkeyp
     monkeypatch.setenv("CE_KEY_TOKEN", "not-a-token")
     assert ce_json(repo, "effective", "--send-key", key_route["url"])["review"]["api_key"]["sent"] is False
     assert key_route["requests"] == []
+
+
+def test_a_file_written_before_the_findings_policy_keeps_its_floor_as_the_minimum_severity(repo):
+    write(repo, ".cloudaeye.config", "## Review\n\n### Severity floor\n- Severity floor: all\n")
+    out = ce_json(repo, "effective")
+    assert out["findings"] == {"min_severity": "info"} and "review" not in out
+
+
+def test_across_the_changes_files_more_findings_are_shown_never_fewer(repo):
+    write(repo, ".cloudaeye.config", "## Findings shown\n- Fix priority: Urgent\n- Minimum severity: high\n")
+    write(repo, "svc/.cloudaeye.config", "## Findings shown\n- Fix priority: Recommended\n- Minimum severity: low\n"
+                                         "- Match: any\n")
+    findings = ce_json(repo, "effective", "--", "svc/a.py", "b.py")["findings"]
+    assert findings == {"fix_priority": ["urgent", "recommended"], "min_severity": "low", "match": "any"}
+
+
+def test_review_categories_are_the_consoles_and_a_line_naming_one_is_not_a_setting(repo):
+    template = (ROOT / "resources" / "config" / "config.md").read_text(encoding="utf-8")
+    sections = [line for line in template.splitlines() if line.startswith("## ")]
+    assert "## Findings shown" in sections and "### Findings shown" not in template, \
+        "one section for every review command"
+    assert "### Review categories" not in template and "- Logic Errors:" not in template
+    assert not [s for s in CFG.SETTINGS if "categor" in s.key]
+    write(repo, ".cloudaeye.config", "## Findings shown\n- Match: any\n\n### Review categories\n"
+                                     "- Logic Errors: false\n")
+    out = ce_json(repo, "effective")
+    assert out["findings"] == {"match": "any"}
+    assert out["problems"], "a line the file does not read is named, never silently dropped"
+
+
+def test_show_prints_a_list_of_choices_as_the_file_writes_it(repo):
+    write(repo, ".cloudaeye.config", "## Findings shown\n- Fix priority: important, RECOMMENDED\n")
+    rows = {r["key"]: r for r in ce_json(repo, "show")["settings"]}
+    assert rows["findings.fix_priority"]["value"] == "Important, Recommended"
+
+
+def test_setting_one_in_a_file_from_before_the_section_adds_the_section(repo):
+    write(repo, ".cloudaeye.config", "## Ultrareview\n\n### Checks\n- Bugs: true\n\n\n## Review\n\n"
+                                     "### Paths never reviewed\n- Skip: `gen/`\n")
+    ce(repo, "set", "findings.min_severity=high", "findings.match=any")
+    text = (repo / ".cloudaeye.config").read_text(encoding="utf-8")
+    assert text.index("## Ultrareview") < text.index("## Findings shown") < text.index("## Review")
+    assert "\n- Minimum severity: high" in text and "\n- Match: any" in text
+    assert ce_json(repo, "effective")["findings"] == {"match": "any", "min_severity": "high"}
+
+
+def test_setting_the_minimum_retires_the_old_floor_and_the_old_key_points_to_the_new_one(repo):
+    write(repo, ".cloudaeye.config", "## Review\n\n### Severity floor\n- Severity floor: high\n")
+    ce(repo, "set", "findings.min_severity=low")
+    text = (repo / ".cloudaeye.config").read_text(encoding="utf-8")
+    assert "<!-- - Severity floor: high -->" in text and "\n- Minimum severity: low" in text
+    assert "Minimum severity" in ce_json(repo, "set", "review.severity_floor=high")["error"]
+    assert "review.severity_floor" not in {r["key"] for r in ce_json(repo, "show")["settings"]}
+
+
+def test_learning_from_feedback_is_read_from_the_top_level_file_only(repo):
+    write(repo, ".cloudaeye.config", "## Review\n\n### Learning from feedback\n- Learn from feedback: true\n"
+                                     "- Duration: 30\n")
+    write(repo, "svc/.cloudaeye.config", "## Review\n\n### Learning from feedback\n- Duration: 200\n")
+    out = ce_json(repo, "effective", "--", "svc/a.py")
+    assert out["review"]["learning"] == {"enabled": True, "duration_days": 30}
+    assert any("top-level" in p and "Duration" in p for p in out["problems"])
+    assert "| 7-365" not in json.dumps(ce_json(repo, "show", "--dir", "svc")["settings"]), \
+        "a directory's file never offers what only the root file can set"

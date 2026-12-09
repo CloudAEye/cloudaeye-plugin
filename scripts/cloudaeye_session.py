@@ -175,13 +175,26 @@ def skip_patterns(root: Path) -> list[str]:
     return out
 
 
-def post_diff(url: str, token: str, diff: bytes, base: str) -> tuple[int, str]:
+def post_diff(url: str, token: str, diff: bytes, base: str, learning: str = "") -> tuple[int, str]:
     """The HTTP status, and whether the server already had this exact change: `true`, `false`, or
     `unknown` when it did not say. The skills read the second to send no new intent for the same
-    change, which is what lets the server answer it from what it stored."""
+    change, which is what lets the server answer it from what it stored.
+
+    `learning` is the top-level settings file's learning from feedback, rebuilt as a settings file of
+    its own (`learning_text`): the server reads it from an upload's settings, and nothing else of the
+    file is sent."""
     boundary = uuid.uuid4().hex
     parts = [
         f'--{boundary}\r\nContent-Disposition: form-data; name="base_sha"\r\n\r\n{base}\r\n'.encode("utf-8"),
+    ]
+    if learning:
+        parts += [
+            f'--{boundary}\r\nContent-Disposition: form-data; name="settings"\r\n\r\nread\r\n'.encode("utf-8"),
+            (f'--{boundary}\r\nContent-Disposition: form-data; name="settings_file"; filename=".cloudaeye.config"'
+             "\r\nContent-Type: text/markdown\r\n\r\n").encode("utf-8"),
+            learning.encode("utf-8"), b"\r\n",
+        ]
+    parts += [
         (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="session.diff"\r\n'
          "Content-Type: application/octet-stream\r\n\r\n").encode("utf-8"),
         diff, f"\r\n--{boundary}--\r\n".encode("utf-8"),
@@ -249,6 +262,25 @@ def change(root: Path, home: Path, target: str, scope: str, review: bool):
                                     + (f" (+{scoped - NAMES_SHOWN} more)" if scoped > NAMES_SHOWN else ""))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def learning_text(c) -> str:
+    """The top-level `.cloudaeye.config`'s learning from feedback as a settings file holding nothing else,
+    or `""` when it sets none. Read through the settings script, so a commented-out or mistyped line
+    counts as it does everywhere else."""
+    if not (c.root / ".cloudaeye.config").is_file():
+        return ""
+    try:
+        doc = json.loads(_config(c.root, "effective", "--files", str(c.listed), env=c.env) or "{}")
+        learning = (doc.get("review") or {}).get("learning") or {}
+    except (ValueError, AttributeError):
+        return ""
+    lines = []
+    if isinstance(learning.get("enabled"), bool):
+        lines.append(f"- Learn from feedback: {'true' if learning['enabled'] else 'false'}")
+    if isinstance(learning.get("duration_days"), int):
+        lines.append(f"- Duration: {learning['duration_days']}")
+    return "## Review\n\n### Learning from feedback\n" + "\n".join(lines) + "\n" if lines else ""
 
 
 def settings_text(c, review: bool, key_url: str = "") -> str:
@@ -347,7 +379,8 @@ def upload_command(args: argparse.Namespace) -> int:
     home = workspace(root)
     target = safe_target(args.target)
     with change(root, home, target, scope, args.review) as c:
-        status, unchanged = post_diff(args.url, token, c.diff, c.base)  # an empty diff too: it replaces a stale one
+        # an empty diff too: it replaces a stale one
+        status, unchanged = post_diff(args.url, token, c.diff, c.base, learning_text(c))
         if status == 200:
             remember(home, target)          # the next command's `start` can then name this change before uploading
         print(f"session_id={args.session} base_source={c.source} base_age={c.age}")
