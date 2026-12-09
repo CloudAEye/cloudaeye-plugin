@@ -103,6 +103,27 @@ def test_a_new_file_is_in_the_diff_and_the_developers_index_is_untouched(repo, s
     assert (repo / ".cloudaeye" / "session" / "session.diff").read_text(encoding="utf-8").count("diff --git") == 2
 
 
+def test_the_top_level_files_learning_from_feedback_rides_with_the_upload_and_nothing_else_of_it(repo, server):
+    """The server reads learning from an upload's settings; the rest of the file never leaves the machine."""
+    (repo / ".cloudaeye.config").write_text(
+        "## Review\n\n### LLM\n- LLM: your own\n- Provider: openai\n- API key: sk-test-not-a-real-key-12345\n\n"
+        "### Learning from feedback\n- Learn from feedback: true\n- Duration: 30\n", encoding="utf-8")
+    out = upload(repo, server)
+    assert out.returncode == 0, out.stdout + out.stderr
+    body = server["body"].decode("utf-8", "replace")
+    assert 'name="settings"' in body and 'name="settings_file"; filename=".cloudaeye.config"' in body
+    assert "- Learn from feedback: true" in body and "- Duration: 30" in body
+    sent = body.split('filename=".cloudaeye.config"', 1)[1].split("--", 1)[0]
+    assert "API key" not in sent and "Provider" not in sent, "only the two learning values are sent"
+
+
+def test_without_learning_settings_no_settings_are_sent(repo, server):
+    (repo / ".cloudaeye.config").write_text("## Review\n\n### Findings shown\n- Minimum severity: low\n",
+                                            encoding="utf-8")
+    upload(repo, server)
+    assert 'name="settings_file"' not in server["body"].decode("utf-8", "replace")
+
+
 def test_a_scope_narrows_the_diff_and_says_how_much_was_left_out(repo, server):
     (repo / "svc").mkdir()
     (repo / "svc" / "a.py").write_text("a = 1\n", encoding="utf-8")

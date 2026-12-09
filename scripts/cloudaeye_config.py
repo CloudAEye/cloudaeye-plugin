@@ -60,17 +60,15 @@ class Setting:
     section: str
     group: str            # the ### heading it sits under; "" for a section with none
     label: str            # the text before ":"
-    kind: str             # bool | choice | score | number | name | text | list | paragraph
+    kind: str             # bool | choice | choices | score | number | name | text | list | paragraph
     options: tuple = ()
     lo: int = 0
     hi: int = 0
+    hidden: bool = False  # read from a file written before it was replaced, never offered or written
 
 
 PROVIDERS = ("openai", "anthropic", "azure", "aws_bedrock", "gcp_vertex", "groq", "deepseek")
 SETTINGS = (
-    # one switch: the tiers' approval paths are fixed (the server's ``ultrareview_policy.TIER_PATHS``),
-    # and how many approvals are required is the human review policy's maximum
-    Setting("ultrareview.risk_tiers", "Ultrareview", "Risk-tier approval", "Risk tiers", "bool"),
     Setting("ultrareview.checks.checklist", "Ultrareview", "Checks", "PR checklist", "bool"),
     Setting("ultrareview.checks.bugs", "Ultrareview", "Checks", "Bugs", "bool"),
     Setting("ultrareview.checks.security", "Ultrareview", "Checks", "Security", "bool"),
@@ -87,14 +85,29 @@ SETTINGS = (
     Setting("ultrareview.max_reviewers", "Ultrareview", "Human review policy", "Max human reviewers to assign",
             "choice", ("1", "2", "3")),
     Setting("ultrareview.instructions", "Ultrareview", "Human review policy", "Instructions", "paragraph"),
+    # one switch, last as the console has it: the tiers' approval paths are fixed (the server's
+    # ``ultrareview_policy.TIER_PATHS``), recommendations beside the reviewers the policy assigns
+    Setting("ultrareview.risk_tiers", "Ultrareview", "Risk-tier approval", "Risk tiers", "bool"),
+    # which findings a review shows, as the console's Posted comments: by fix priority and severity;
+    # review categories are the console's alone, and a criterion left out follows the console
+    Setting("findings.fix_priority", "Findings shown", "", "Fix priority", "choices",
+            ("Urgent", "Important", "Recommended", "Optional")),
+    Setting("findings.min_severity", "Findings shown", "", "Minimum severity", "choice",
+            ("critical", "high", "medium", "low", "info")),
+    Setting("findings.match", "Findings shown", "", "Match", "choice", ("all", "any")),
+    # the one floor a file carried before (until 9 Dec 2026): still read, as the minimum severity
     Setting("review.severity_floor", "Review", "Severity floor", "Severity floor", "choice",
-            ("all", "critical", "high", "medium", "low")),
+            ("all", "critical", "high", "medium", "low"), hidden=True),
     Setting("review.llm", "Review", "LLM", "LLM", "choice", ("CloudAEye", "your own")),
     Setting("review.provider", "Review", "LLM", "Provider", "choice", PROVIDERS),
     Setting("review.model", "Review", "LLM", "Model", "name"),
     Setting("review.invert_model", "Review", "LLM", "Model inversion", "bool"),
     Setting("review.api_key", "Review", "LLM", "API key", "secret"),
     Setting("review.skip", "Review", "Paths never reviewed", "Skip", "list"),
+    # the organisation's feedback: on or off, and for how many days it is read
+    Setting("review.learning.enabled", "Review", "Learning from feedback", "Learn from feedback", "bool"),
+    Setting("review.learning.duration_days", "Review", "Learning from feedback", "Duration", "number",
+            lo=7, hi=365),
     Setting("control_flow.effort", "Control flow", "", "Effort", "choice", ("low", "medium", "high")),
     Setting("control_flow.cross_repo", "Control flow", "", "Across repositories", "bool"),
     Setting("triage.okrs", "Triage PRs", "", "OKRs", "text"),
@@ -103,6 +116,9 @@ BY_KEY = {s.key: s for s in SETTINGS}
 #: read from the repository's top-level file only: one review runs on one model, and triage spans
 #: the repository
 LLM_KEYS = frozenset({"review.llm", "review.provider", "review.model", "review.invert_model", "review.api_key"})
+#: read from the top-level file only too: what the organisation's feedback taught applies to the whole
+#: review, not to one directory's files
+LEARNING_KEYS = frozenset({"review.learning.enabled", "review.learning.duration_days"})
 #: the instructions are sent as written, one paragraph a file; the server reads no more than this
 MAX_PARAGRAPH = 2000
 #: the providers whose whole credential is one key; the others keep theirs in the console
@@ -114,14 +130,18 @@ KEY_HEADER = "X-Key-Token"
 
 
 def root_only(key: str) -> bool:
-    return key.startswith("triage.") or key in LLM_KEYS
+    return key.startswith("triage.") or key in LLM_KEYS or key in LEARNING_KEYS
 #: across a change's files, the value that asks for more review
 _LOWEST = {"ultrareview.limits.risk", "ultrareview.limits.slop", "ultrareview.limits.severity",
-           "review.severity_floor"}
-_HIGHEST = {"ultrareview.max_reviewers", "control_flow.effort"}
+           "review.severity_floor", "findings.min_severity"}
+_HIGHEST = {"ultrareview.max_reviewers", "control_flow.effort", "findings.match"}
 _ORDER = {"ultrareview.limits.severity": ("low", "medium"),
           "review.severity_floor": ("all", "low", "medium", "high", "critical"),
+          "findings.min_severity": ("info", "low", "medium", "high", "critical"),
+          "findings.match": ("all", "any"),
           "control_flow.effort": ("low", "medium", "high")}
+#: the old floor's words as the minimum severity
+_FLOOR_AS_MINIMUM = {"all": "info", "low": "low", "medium": "medium", "high": "high", "critical": "critical"}
 _RULE_ID = re.compile(r"^r\d+$", re.I)
 _TICKS = re.compile(r"`([^`]+)`")
 _BRANCH = re.compile(r"^[A-Za-z0-9._/-]+$")
@@ -264,7 +284,9 @@ def _find(section: str, group: str, label: str) -> Setting | None:
                 and s.label.lower() == label.lower():
             return s
     matches = [s for s in SETTINGS if s.section.lower() == section.lower() and s.label.lower() == label.lower()]
-    return matches[0] if len(matches) == 1 else None
+    if len(matches) == 1:
+        return matches[0]
+    return None
 
 
 def _nearest(section: str, label: str) -> str:
@@ -324,6 +346,19 @@ def value_of(s: Setting, raw: str):
     if s.kind == "list":
         items = _TICKS.findall(text) or [text]
         return [i.strip() for i in items if i.strip()]
+    if s.kind == "choices":
+        picked: list[str] = []
+        for word in (w.strip().strip("`") for w in re.split(r",|\bor\b|\band\b", text, flags=re.I)):
+            if not word:
+                continue
+            hit = next((o for o in s.options if o.lower() == word.lower()), None)
+            if hit is None:
+                raise ConfigError(f"{s.label}: {word!r} is not one of {' | '.join(s.options)}")
+            if hit.lower() not in picked:
+                picked.append(hit.lower())
+        if not picked:
+            raise ConfigError(f"{s.label}: no value")
+        return [o.lower() for o in s.options if o.lower() in picked]
     if not text:
         raise ConfigError(f"{s.label}: no value")
     return text
@@ -467,6 +502,10 @@ class Settings:
             if text is not None:
                 source = f"{directory}/{CONFIG}" if directory else CONFIG
                 values, found = parse_config(text, source)
+                # a file written before the findings policy keeps its floor, as the minimum severity
+                if "review.severity_floor" in values and "findings.min_severity" not in values:
+                    values["findings.min_severity"] = _FLOOR_AS_MINIMUM[values.pop("review.severity_floor")]
+                values.pop("review.severity_floor", None)
                 self.configs[directory] = values
                 self.problems += found
                 for key in sorted(k for k in values if directory and root_only(k)):
@@ -568,6 +607,10 @@ def merge(per_file: list[dict]) -> dict:
             for value in known:
                 lines += [v for v in value if v not in lines]
             out[key] = lines
+        elif s.kind == "choices":
+            # the files that name it, together: more is shown, never less
+            union = {v for value in known for v in value}
+            out[key] = [o.lower() for o in s.options if o.lower() in union]
         elif key in _ORDER:
             out[key] = (min if key in _LOWEST else max)(known, key=_ORDER[key].index)
         elif key in _LOWEST:
@@ -656,11 +699,13 @@ _OPTIONS = {"bool": ["true", "false"], "score": ["0-100"],
 #: check, and how that check is built is never printed.
 DEFAULTS = {"ultrareview.risk_tiers": "false", "ultrareview.checks": "true",
             "ultrareview.assign_reviewers": "true", "ultrareview.max_reviewers": "1",
-            "ultrareview.instructions": "none", "review.severity_floor": "all",
+            "ultrareview.instructions": "none", "findings": "the console's Posted comments setting",
             "review.llm": "the console setting", "review.provider": "the console setting",
             "review.model": "the console setting", "review.invert_model": "the console setting",
             "review.api_key": "the key saved in the console settings",
-            "review.skip": "none", "control_flow.effort": "medium", "control_flow.cross_repo": "true",
+            "review.skip": "none", "review.learning.enabled": "the console setting",
+            "review.learning.duration_days": "the console setting",
+            "control_flow.effort": "medium", "control_flow.cross_repo": "true",
             "triage.okrs": "none"}
 
 
@@ -672,14 +717,21 @@ def show(root: Path, directory: str) -> dict:
     for s in SETTINGS:
         if root_only(s.key) and directory:
             continue                                     # the LLM and triage read the root file only
+        if s.hidden:
+            continue                                     # read from an older file, never offered
         from_ = inherited.get(s.key)
+        value = mine.get(s.key)
+        if s.kind == "choices":
+            # as the file writes them ("Urgent, Important"), never the stored keys one a line
+            value = _render(s, value) if value is not None else None
+            from_ = _render(s, from_) if from_ is not None else None
         rows.append({
             "key": s.key, "section": s.section, "group": s.group, "label": s.label or s.group,
             "kind": s.kind, "options": list(s.options) or _OPTIONS.get(s.kind, []) or (
                 [f"{s.lo}-{s.hi}"] if s.kind == "number" else []),
             "default": next((d for k, d in DEFAULTS.items() if s.key == k or s.key.startswith(k + ".")),
                             "CloudAEye's own check"),
-            "value": key_source(mine[s.key]) if s.kind == "secret" and s.key in mine else mine.get(s.key),
+            "value": key_source(mine[s.key]) if s.kind == "secret" and s.key in mine else value,
             "inherited": from_,
             "inherited_from": ((where[s.key] + "/") if where.get(s.key) else "the root") if from_ is not None
             else None,
@@ -705,6 +757,7 @@ def ensure(root: Path, defaults: Path, directory: str, name: str) -> Path:
                 # dead settings
                 text = re.sub(r"\n+## Triage PRs\n.*\Z", "\n", text, flags=re.S)
                 text = re.sub(r"\n### LLM\n.*?(?=\n### |\n## |\Z)", "", text, flags=re.S)
+                text = re.sub(r"\n### Learning from feedback\n.*?(?=\n### |\n## |\Z)", "", text, flags=re.S)
             lines = text.split("\n")
             if lines and lines[0].startswith("# "):
                 lines[0] = f"{lines[0]}: {directory}/"
@@ -725,7 +778,9 @@ def _block(lines: list[str], s: Setting) -> tuple[int, int] | None:
         elif section.lower() == s.section.lower() and title.lower() == s.group.lower():
             start = i
         if start is not None:
-            end = next((j for j, lv, _ in heads[idx + 1:] if lv == "##" or s.group), len(lines))
+            # a setting with no group ends at its section's first heading too, so a line written
+            # under a section never lands in one of its groups
+            end = next((j for j, _, _ in heads[idx + 1:]), len(lines))
             return start, end
     return None
 
@@ -739,6 +794,8 @@ def _render(s: Setting, value) -> str:
         return "true" if value else "false"
     if s.kind == "score":
         return f"{value}/100"
+    if s.kind == "choices":
+        return ", ".join(o for o in s.options if o.lower() in value)
     return str(value)
 
 
@@ -777,6 +834,31 @@ def _find_line(lines: list[str], s: Setting, first: int, end: int) -> int | None
 
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "resources" / "config"
+
+
+def _with_template_section(lines: list[str], s: Setting) -> list[str] | None:
+    """A file written before ``s``'s section existed (Findings shown, 10 Dec 2026), with the template's
+    section put before the first section the template lists after it, else at the end. None when the
+    template has no such section. The server's ``repo_settings`` has the same rule."""
+    template = (TEMPLATE_DIR / TEMPLATES[CONFIG]).read_text(encoding="utf-8").split("\n")
+    sections = [(i, title) for i, level, title in _headings(blank_comments("\n".join(template)).split("\n"))
+                if level == "##"]
+    at = next((k for k, (_, title) in enumerate(sections) if title.lower() == s.section.lower()), None)
+    if at is None:
+        return None
+    start = sections[at][0]
+    end = sections[at + 1][0] if at + 1 < len(sections) else len(template)
+    block = template[start:end]
+    while block and not block[-1].strip():
+        block.pop()
+    following = {title.lower() for _, title in sections[at + 1:]}
+    heads = _headings(blank_comments("\n".join(lines)).split("\n"))
+    before = next((i for i, level, title in heads if level == "##" and title.lower() in following), None)
+    if before is not None:
+        return lines[:before] + block + ["", ""] + lines[before:]
+    while lines and not lines[-1].strip():
+        lines = lines[:-1]
+    return lines + ["", ""] + block + [""]
 
 
 def _with_template_group(lines: list[str], s: Setting) -> list[str] | None:
@@ -835,8 +917,8 @@ def set_value(text: str, s: Setting, raw: str | None) -> str:
         raise ConfigError(f"{s.key} holds lines: use add and clear")
     lines = text.split("\n")
     block = _block(lines, s)
-    if block is None and s.group:
-        lines = _with_template_group(lines, s) or lines
+    if block is None:
+        lines = (_with_template_group(lines, s) if s.group else None) or _with_template_section(lines, s) or lines
         block = _block(lines, s)
     if block is None:
         raise ConfigError(f"the file has no {s.section}{' / ' + s.group if s.group else ''} section")
@@ -1125,10 +1207,17 @@ def main(argv: list[str] | None = None) -> int:
                     key, sep, raw = pair.partition("=")
                     if not sep or key not in BY_KEY:
                         raise ConfigError(f"{pair!r} is not KEY=VALUE with a known key")
+                    if BY_KEY[key].hidden:
+                        raise ConfigError("Severity floor is now Minimum severity, under Findings shown: "
+                                          "set findings.min_severity")
                     if root_only(key) and directory:
                         raise ConfigError(f"{BY_KEY[key].label} is read from the repository's top-level "
                                           f"{CONFIG} only")
                     text = set_value(text, BY_KEY[key], None if raw.strip() == "-" else raw)
+                    floor = BY_KEY["review.severity_floor"]
+                    if key == "findings.min_severity" and _block(text.split("\n"), floor):
+                        # one minimum per file: an older file's floor line is commented out
+                        text = set_value(text, floor, None)
             elif a.command == "add":
                 if len(a.args) != 2 or a.args[0] not in BY_KEY:
                     raise ConfigError("add takes KEY TEXT")

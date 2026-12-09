@@ -37,8 +37,8 @@ What they decide, as arguments of step 3's one call:
   label in step 3 says so.
 - **`SETTINGS.control_flow`** — `effort` as `depth` (`low` 1, `medium` 2, `high` 3)
   and `cross_repo` as it is.
-- **`SETTINGS.review.severity_floor` is not used here**: the AI slop score cannot
-  reuse a review run with a floor, and would pay for its own. Pass `min_severity`
+- **`SETTINGS.findings` is not used here**: the verdict and the scores read
+  every finding, so ultrareview sends no `findings_policy`. Pass `min_severity`
   only when the user typed a severity option.
 
 In the step-by-step flow, `${CLAUDE_PLUGIN_ROOT}/resources/skills/ultrareview-steps.md` says

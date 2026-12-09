@@ -87,6 +87,7 @@ command, alone in its Bash call; run the ones the arguments call for before step
    - `intent`: the summary from step 2; left out altogether for the same change as last time
    - `profile`: `"inspect"` — **always this value from this skill.** It runs the bug categories only. Do not pass `"security"` or `"review"` here; those belong to `/cloudaeye:security` and `/cloudaeye:review`, which the user invokes deliberately.
    - whatever a guide you ran, or the `settings-guide:`, told you to pass: `min_severity`, `review_model`, `model_provider`, `invert_model`, `rules`, `llm_key`, `context.scope_path`. Pass none of them otherwise; never default to a floor or a model nobody asked for.
+   - `findings_policy`: **always.** `SETTINGS.findings` when the settings guide gave you one, else `{}`: the server lays it over the console's Posted comments setting, the team's choice of which findings to show. With a severity option, also set its `min_severity` to that level.
    - `context`: otherwise only `pr_title` / `pr_description`. Do not pass `review_config` or `report_types`; either one overrides the profile.
 
    You do **not** need to read the changed source files yourself before calling — the server has the post-edit contents staged and examines them with its own tooling.
@@ -94,7 +95,7 @@ command, alone in its Bash call; run the ones the arguments call for before step
    - **First: `verdict` is `error`, or the response carries a `degraded` block.** The review ran with no post-edit source staged, so every prompt saw an empty file and the secret scan never picked a detector (`secret_scan.detector: "none"` is the tell). **Report it as a failed run and stop — do not present the findings, and never call it clean.** `degraded.cause` names the upstream reason when there is one; `context_refresh.status` of `skipped`/`failed` carries it verbatim, and an expired GitHub installation token is the usual culprit. The server does not cache a degraded run, so re-running once the cause is fixed gives a real review.
    - The `verdict` (`approve` / `request_changes`).
    - **Report what came back, not what didn't.** Don't list report types that produced no findings, don't quote timings, file counts or detector names that worked, and don't explain which prompts didn't fire. A diagnostic field the response *does* carry is there because it changes what the result means — those you report.
-   - The full list of `findings` (file, line, severity, message).
+   - The full list of `findings` (file, line, fix priority (`fix_priority_label`), severity (`severity_label`), message).
    - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is what the user types back at `/cloudaeye:implement [1,3]`, and the server resolves it against its own stored report, so a list you renumbered would aim the fix at the wrong finding.
    - If there are findings, ask which (if any) to fix, and say they can answer with the numbers — "1 and 3", or `/cloudaeye:implement [1,3]` for a plan grounded in the code graph. Do not start editing until the user replies. After fixing, re-invoke `/cloudaeye:inspect`; the server resumes the same review session.
 
