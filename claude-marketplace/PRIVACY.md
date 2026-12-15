@@ -52,7 +52,7 @@ your organisation supplies. That provider's handling of the data is governed by 
 ## Where results go
 
 Results stay with you unless a command posts them. Pull-request commands post their reports and
-suggestions on the pull request; `/cloudaeye:create-issue` files tickets; `/cloudaeye:explain` may
+suggestions on the pull request; `/cloudaeye:create-issue` files tickets; `/cloudaeye:review-feedback` records your vote on a finding, and with `--create-rule` saves a review rule; `/cloudaeye:explain` may
 comment on a Jira issue; `/cloudaeye:assign-reviewer` requests a review on GitHub. Anything posted
 stays under your Git provider's or tracker's control.
 

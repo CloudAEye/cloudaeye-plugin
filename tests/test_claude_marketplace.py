@@ -99,13 +99,13 @@ def test_every_guide_a_skill_reads_exists_and_every_guide_is_read():
 
 
 def test_every_upload_command_cuts_the_diff_the_same_way():
-    """Twelve skills carry the same command; one drifting would review a different diff."""
+    """Fourteen skills carry the same command; one drifting would review a different diff."""
     lines = []
     for path in [*SKILLS, EDITION / "resources" / "skills" / "no-target-branch.md"]:
         lines += [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()
                   if "X-Upload-Token" in ln and ln.strip().startswith(("git -c credential.helper=", "mkdir -p .cloudaeye"))
                   and "blame" not in ln]     # create-owners uploads a blame, not a diff
-    assert len(lines) == 13
+    assert len(lines) == 14
     for line in lines:
         assert "xargs -I{} cp -p {} .cloudaeye/index && export GIT_INDEX_FILE=.cloudaeye/index && git add -N ." in line
         assert "| curl -sS --fail-with-body -K .cloudaeye/upload.curl -F 'base_sha=<-' -F 'file=@.cloudaeye/session.diff'" in line
