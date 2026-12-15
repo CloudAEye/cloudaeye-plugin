@@ -583,18 +583,103 @@ def test_across_the_changes_files_more_findings_are_shown_never_fewer(repo):
     assert findings == {"fix_priority": ["urgent", "recommended"], "min_severity": "low", "match": "any"}
 
 
-def test_review_categories_are_the_consoles_and_a_line_naming_one_is_not_a_setting(repo):
+#: the console's documentation of the review categories (cloudaeye-docs, review-code.md, "Review Categories")
+DOCS_CATEGORIES = {
+    "bugs": "Logic Errors, Syntax / Compile Errors, Code Signature / Contract, Edge Case Handling, Input "
+            "Validation, Error Handling, Concurrency Safety, Performance, Duplicate Code, Code Clarity, "
+            "Naming Consistency, Dead Import",
+    "security": "Injection Attacks, Authentication & Authorization, Sensitive Data Exposure, Insecure "
+                "Deserialization, Security Misconfiguration, XML External Entity (XXE)",
+    "llm security": "LLM01: Prompt Injection, LLM02: Insecure Output Handling, LLM03: Sensitive Data to External "
+                    "LLM, LLM07: System Prompt Leakage, LLM08: Vector DB Tenant Isolation, LLM09: Misinformation "
+                    "Risk, LLM10: Unbounded Consumption",
+    "ai agent security": "ASI01: Goal Manipulation, ASI02: Memory Poisoning, ASI03: Tool Misuse & Chaining, "
+                         "ASI04: Privilege Compromise in Delegation, ASI05: Runaway Agents, ASI06: Cascading "
+                         "Hallucination, ASI07: Repudiation & Untraceability, ASI08: Approval Fatigue, ASI09: "
+                         "Agent RCE, ASI10: Rogue Agent Injection",
+    "mcp": "Server Metadata, Tool Definitions, Resource Definitions, Prompt Definitions, Parameter Descriptions, "
+           "Optional vs Required Parameters, Complex Types, Hidden Parameters, Validation Constraints, Return "
+           "Type Annotations, Content Formatting, Response Size, Async Correctness, Error Handling, Internal "
+           "Detail Leakage, Graceful Degradation, Timeout Handling, Tool Safety Annotations, Tool Availability, "
+           "Prompt Injection in ctx.sample, LLM Response Validation, Elicitation Patterns",
+}
+
+
+def categories(repo, line, *paths):
+    write(repo, ".cloudaeye.config", f"## Findings shown\n- Review categories: {line}\n")
+    return ce_json(repo, "effective", "--", *paths)
+
+
+def test_the_template_has_the_one_review_categories_line_between_minimum_severity_and_match():
     template = (ROOT / "resources" / "config" / "config.md").read_text(encoding="utf-8")
     sections = [line for line in template.splitlines() if line.startswith("## ")]
     assert "## Findings shown" in sections and "### Findings shown" not in template, \
         "one section for every review command"
+    lines = [ln for ln in template.splitlines() if ln.startswith("<!-- - ")]
+    labels = [ln.split(":")[0].removeprefix("<!-- - ") for ln in lines]
+    assert labels[labels.index("Minimum severity") + 1:][:2] == ["Review categories", "Match"]
     assert "### Review categories" not in template and "- Logic Errors:" not in template
-    assert not [s for s in CFG.SETTINGS if "categor" in s.key]
-    write(repo, ".cloudaeye.config", "## Findings shown\n- Match: any\n\n### Review categories\n"
-                                     "- Logic Errors: false\n")
-    out = ce_json(repo, "effective")
-    assert out["findings"] == {"match": "any"}
-    assert out["problems"], "a line the file does not read is named, never silently dropped"
+
+
+def test_the_category_table_is_the_servers_and_the_docs_names_each_resolve_to_one_category():
+    assert len(CFG.REVIEW_CATEGORIES) == 66 == len(set(CFG.REVIEW_CATEGORIES))
+    assert {g: len(rows) for g, _, rows in CFG.REVIEW_REPORTS} == {
+        "bugs": 20, "security": 7, "llm security": 7, "ai agent security": 10, "mcp": 22}
+    assert not [n for n in CFG.CATEGORY_NAME.values() if "," in n], "a name with a comma could not be listed"
+    reports = {g: {k for k, _ in rows} for g, _, rows in CFG.REVIEW_REPORTS}
+    for report, names in DOCS_CATEGORIES.items():
+        for name in names.split(", "):
+            keys = CFG.categories_of(name)
+            if name == "Error Handling" and report == "mcp":
+                assert keys == ["error_handling"], "the bare name is the bug category's"
+                continue
+            assert len(keys) == 1 and keys[0] in reports[report], (report, name, keys)
+    assert CFG.categories_of("MCP: Error Handling") == ["mcp_error_handling"]
+    assert CFG.categories_of("LLM02: Insecure Output Handling [Non\u2011Agentic, Critical], Logic Errors") == [
+        "logic_error", "improper_output_handling"]
+    assert CFG.categories_of("MCP: Server Metadata") == CFG.categories_of("Server Metadata")
+
+
+def test_a_review_categories_line_gives_the_findings_policy_the_keys_in_the_servers_order(repo):
+    out = categories(repo, "Bugs, Injection Attacks")
+    keys = out["findings"]["category"]
+    assert keys == [k for k in CFG.REVIEW_CATEGORIES
+                    if k in {r[0] for r in next(g for g in CFG.REVIEW_REPORTS if g[0] == "bugs")[2]}
+                    | {"injection_protection"}]
+    assert "logic_error" in keys and "injection_protection" in keys and "prompt_injection" not in keys
+    assert categories(repo, "logic-error, LOGIC ERRORS, Logic_Errors, LLM01: Prompt Injection")["findings"][
+        "category"] == ["logic_error", "prompt_injection"]
+    assert categories(repo, "Bugs, all")["findings"]["category"] == ["all"]
+    assert categories(repo, "all")["findings"]["category"] == ["all"]
+    assert categories(repo, "Bugs, Security, LLM security, AI agent security, MCP")["findings"]["category"] == ["all"]
+
+
+def test_an_unknown_review_category_is_named_with_a_close_match_and_the_default_stands(repo):
+    out = categories(repo, "Logic Eror")
+    assert "category" not in out.get("findings", {})
+    assert any("'Logic Eror'" in p and "did you mean 'Logic Errors'" in p for p in out["problems"])
+    typo_beside_all = categories(repo, "all, Injection Atacks")
+    assert any("Injection Atacks" in p for p in typo_beside_all["problems"])
+    assert "category" not in typo_beside_all.get("findings", {})
+
+
+def test_across_the_changes_files_the_review_categories_are_the_union(repo):
+    write(repo, ".cloudaeye.config", "## Findings shown\n- Review categories: Logic Errors\n")
+    write(repo, "svc/.cloudaeye.config", "## Findings shown\n- Review categories: Injection Attacks, Logic Errors\n")
+    assert ce_json(repo, "effective", "--", "svc/a.py", "b.py")["findings"]["category"] == [
+        "logic_error", "injection_protection"]
+    assert ce_json(repo, "effective", "--", "b.py")["findings"]["category"] == ["logic_error"]
+    write(repo, "svc/.cloudaeye.config", "## Findings shown\n- Review categories: all\n")
+    assert ce_json(repo, "effective", "--", "svc/a.py", "b.py")["findings"]["category"] == ["all"]
+
+
+def test_set_writes_the_words_given_and_show_prints_them_as_names(repo):
+    ce(repo, "set", "findings.category=bugs,  Injection Attacks")
+    text = (repo / ".cloudaeye.config").read_text(encoding="utf-8")
+    assert "\n- Review categories: bugs, Injection Attacks" in text
+    row = {r["key"]: r for r in ce_json(repo, "show")["settings"]}["findings.category"]
+    assert row["value"].startswith("Duplicate Code, ") and row["value"].endswith("Injection Attacks")
+    assert "error" in ce_json(repo, "set", "findings.category=Nonsense")
 
 
 def test_show_prints_a_list_of_choices_as_the_file_writes_it(repo):
