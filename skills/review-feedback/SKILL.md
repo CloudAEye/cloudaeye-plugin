@@ -85,7 +85,10 @@ which finding they mean, do not pick the first, and do not call any tool.
      exist it names the valid range: stop and say so, do not retry another
      number on the user's behalf. `no review has been saved` means run
      `/cloudaeye:inspect`, `/cloudaeye:security` or `/cloudaeye:review` first.
-   - **`status: partial`** — the vote was recorded but the rule was not. Say both
+   - **`status: partial`** — one half did not happen. When `vote_recorded` is
+     `false`, the finding is not one CloudAEye learns from (a leaked secret, for
+     example): no vote was recorded but the rule was saved, so say both and print
+     `error`. Otherwise the vote was recorded but the rule was not: say both
      halves, and print `error`.
    - **`status: ok`** — one line confirming the vote: `👍` or `👎` recorded on
      finding N, with its `title` and `path`.
