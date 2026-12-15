@@ -77,11 +77,11 @@
      comments). Every finding carries a review category, a severity (how serious it is among
      findings of its kind) and a fix priority (how soon CloudAEye recommends fixing it). A setting
      left out follows the console, whose default shows Urgent and Important findings of Medium
-     severity and above, in every review category. Which review categories are shown is set in the
-     console only. A finding these settings hide is not shown and not mentioned. Ultrareview's
-     verdict, the AI slop score and change risk read every finding. -->
+     severity and above, in every review category. A finding these settings hide is not shown and
+     not mentioned. Ultrareview's verdict, the AI slop score and change risk read every finding. -->
 <!-- - Fix priority: Urgent, Important --> <!-- Urgent | Important | Recommended | Optional, any of them. Urgent is always shown -->
 <!-- - Minimum severity: medium -->       <!-- critical | high | medium | low | info -->
+<!-- - Review categories: all -->         <!-- all, or the categories to show, comma-separated: a report (Bugs, Security, LLM security, AI agent security, MCP), a category by name, like Logic Errors, or by key, like logic_error -->
 <!-- - Match: all -->                     <!-- all: a finding passes the fix priority, severity and category tests. any: it passes one -->
 
 

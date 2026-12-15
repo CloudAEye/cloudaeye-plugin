@@ -38,6 +38,7 @@ Runs locally with Python and git; the only network call is fetching the target b
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -60,7 +61,7 @@ class Setting:
     section: str
     group: str            # the ### heading it sits under; "" for a section with none
     label: str            # the text before ":"
-    kind: str             # bool | choice | choices | score | number | name | text | list | paragraph
+    kind: str             # bool | choice | choices | categories | score | number | name | text | list | paragraph
     options: tuple = ()
     lo: int = 0
     hi: int = 0
@@ -89,11 +90,12 @@ SETTINGS = (
     # ``ultrareview_policy.TIER_PATHS``), recommendations beside the reviewers the policy assigns
     Setting("ultrareview.risk_tiers", "Ultrareview", "Risk-tier approval", "Risk tiers", "bool"),
     # which findings a review shows, as the console's Posted comments: by fix priority and severity;
-    # review categories are the console's alone, and a criterion left out follows the console
+    # review categories as one line, and a criterion left out follows the console
     Setting("findings.fix_priority", "Findings shown", "", "Fix priority", "choices",
             ("Urgent", "Important", "Recommended", "Optional")),
     Setting("findings.min_severity", "Findings shown", "", "Minimum severity", "choice",
             ("critical", "high", "medium", "low", "info")),
+    Setting("findings.category", "Findings shown", "", "Review categories", "categories"),
     Setting("findings.match", "Findings shown", "", "Match", "choice", ("all", "any")),
     # the one floor a file carried before (until 9 Dec 2026): still read, as the minimum severity
     Setting("review.severity_floor", "Review", "Severity floor", "Severity floor", "choice",
@@ -113,6 +115,112 @@ SETTINGS = (
     Setting("triage.okrs", "Triage PRs", "", "OKRs", "text"),
 )
 BY_KEY = {s.key: s for s in SETTINGS}
+
+# ── review categories ────────────────────────────────────────────────────────
+# The server's category registry (``category_instructions.REPORT_TYPE_CATEGORIES``, in its order),
+# copied so the plugin needs no server code: tests/test_cloudaeye_config.py pins its size and names
+# to the console's documentation. A row is (key, the name the docs use, other names it answers to).
+# A name written for the MCP report is also accepted without its "MCP: " (except Error Handling,
+# which is the bug category's), and without a trailing "[...]".
+REVIEW_REPORTS = (
+    ("bugs", ("bug report",), (
+        ("duplicate_code", "Duplicate Code"), ("code_signature", "Code Signature / Contract"),
+        ("error_handling", "Error Handling"), ("logic_error", "Logic Errors"),
+        ("syntax_style", "Syntax / Compile Errors"), ("dead_import", "Dead Import"),
+        ("dead_code", "Dead Code"), ("missing_tests", "Missing Tests"), ("invented_api", "Invented API"),
+        ("high_complexity", "High Complexity"), ("generic_naming", "Generic Naming"),
+        ("boilerplate_comments", "Boilerplate Comments"), ("overengineering", "Overengineering"),
+        ("style_inconsistency", "Style Inconsistency"), ("input_validation", "Input Validation"),
+        ("edge_case_handling", "Edge Case Handling"), ("code_clarity", "Code Clarity"),
+        ("naming_consistency", "Naming Consistency"), ("concurrency_safety", "Concurrency Safety"),
+        ("performance", "Performance"))),
+    ("security", ("security report",), (
+        ("injection_protection", "Injection Attacks"), ("auth_and_access", "Authentication & Authorization"),
+        ("sensitive_data_handling", "Sensitive Data Exposure"),
+        ("deserialization_protection", "Insecure Deserialization"),
+        ("security_misconfiguration", "Security Misconfiguration"),
+        ("xxe_protection", "XML External Entity (XXE)"),
+        ("vulnerable_dependencies", "Vulnerable Dependencies"))),
+    ("llm security", ("llm security report",), (
+        ("prompt_injection", "LLM01: Prompt Injection"),
+        ("improper_output_handling", "LLM02: Insecure Output Handling"),
+        ("sensitive_data_exposure", "LLM03: Sensitive Data to External LLM"),
+        ("vector_embedding_weakness", "LLM08: Vector DB Tenant Isolation"),
+        ("system_prompt_leakage", "LLM07: System Prompt Leakage"),
+        ("misinformation", "LLM09: Misinformation Risk"),
+        ("unbounded_consumption", "LLM10: Unbounded Consumption"))),
+    ("ai agent security", ("ai agent security report", "agent security"), (
+        ("intent_breaking", "ASI01: Goal Manipulation"), ("memory_poisoning", "ASI02: Memory Poisoning"),
+        ("tool_misuse", "ASI03: Tool Misuse & Chaining"),
+        ("privilege_compromise", "ASI04: Privilege Compromise in Delegation"),
+        ("resource_overload", "ASI05: Runaway Agents"),
+        ("cascading_hallucination", "ASI06: Cascading Hallucination"),
+        ("repudiation", "ASI07: Repudiation & Untraceability"),
+        ("overwhelming_hitl", "ASI08: Approval Fatigue"), ("unexpected_rce", "ASI09: Agent RCE"),
+        ("rogue_agent_injection", "ASI10: Rogue Agent Injection"))),
+    ("mcp", ("mcp report", "mcp server report"), tuple((k, "MCP: " + n) for k, n in (
+        ("mcp_server_metadata", "Server Metadata"), ("tool_definitions", "Tool Definitions"),
+        ("resource_definitions", "Resource Definitions"), ("prompt_definitions", "Prompt Definitions"),
+        ("parameter_descriptions", "Parameter Descriptions"),
+        ("internal_vs_client_descriptions", "Internal Detail Leakage"),
+        ("optional_vs_required", "Optional vs Required Parameters"),
+        ("validation_constraints", "Validation Constraints"), ("hidden_parameters", "Hidden Parameters"),
+        ("complex_types", "Complex Types"), ("async_vs_sync", "Async Correctness"),
+        ("return_type_validation", "Return Type Annotations"), ("content_formatting", "Content Formatting"),
+        ("response_size", "Response Size"), ("mcp_error_handling", "Error Handling"),
+        ("graceful_degradation", "Graceful Degradation"), ("timeout_handling", "Timeout Handling"),
+        ("tool_safety", "Tool Safety Annotations"), ("tool_availability", "Tool Availability"),
+        ("prompt_injection_protection", "Prompt Injection in ctx.sample"),
+        ("llm_response_validation", "LLM Response Validation"),
+        ("elicitation_patterns", "Elicitation Patterns")))),
+)
+REVIEW_CATEGORIES = tuple(k for _, _, rows in REVIEW_REPORTS for k, _ in rows)
+CATEGORY_NAME = {k: n for _, _, rows in REVIEW_REPORTS for k, n in rows}
+
+
+def _words(text: str) -> str:
+    """A name as compared: case, ``-``, ``_`` and spacing do not matter, nor a trailing ``[...]``."""
+    text = re.sub(r"\s*\[[^\]]*\]\s*$", "", text.strip().strip("`").strip()).replace("\u2011", "-")
+    return " ".join(w for w in re.split(r"[\s_-]+", text.lower()) if w)
+
+
+def _category_names() -> dict[str, tuple[str, ...]]:
+    """Every word a category line accepts, and the keys it stands for."""
+    names: dict[str, tuple[str, ...]] = {}
+    for group, aliases, rows in REVIEW_REPORTS:
+        for word in (group, *aliases):
+            names[_words(word)] = tuple(k for k, _ in rows)
+        for key, name in rows:
+            for word in (key, name) + ((name[len("MCP: "):],) if name.startswith("MCP: ")
+                                       and key != "mcp_error_handling" else ()):
+                names.setdefault(_words(word), (key,))
+    return names
+
+
+CATEGORY_WORDS = _category_names()
+
+
+def categories_of(text: str, label: str = "Review categories") -> list[str]:
+    """``["all"]``, or the keys the line names (a report, a name or a key), in the server's order."""
+    chosen: set[str] = set()
+    everything = False
+    for item in (i for i in re.split(r",(?![^\[]*\])", text) if i.strip()):  # not the comma inside [...]
+        word = _words(item)
+        if word in ("all", "every", "*"):
+            everything = True
+        elif word in CATEGORY_WORDS:
+            chosen.update(CATEGORY_WORDS[word])
+        else:
+            close = difflib.get_close_matches(word, CATEGORY_WORDS, n=1, cutoff=0.6)
+            keys = CATEGORY_WORDS[close[0]] if close else ()
+            hint = f" — did you mean '{CATEGORY_NAME[keys[0]] if len(keys) == 1 else close[0]}'?" if close else ""
+            raise ConfigError(f"{label}: {item.strip()!r} is not a review category, a report or all{hint}")
+    if everything or chosen >= set(REVIEW_CATEGORIES):
+        return ["all"]
+    if not chosen:
+        raise ConfigError(f"{label}: no value")
+    return [k for k in REVIEW_CATEGORIES if k in chosen]
+
 #: read from the repository's top-level file only: one review runs on one model, and triage spans
 #: the repository
 LLM_KEYS = frozenset({"review.llm", "review.provider", "review.model", "review.invert_model", "review.api_key"})
@@ -359,6 +467,8 @@ def value_of(s: Setting, raw: str):
         if not picked:
             raise ConfigError(f"{s.label}: no value")
         return [o.lower() for o in s.options if o.lower() in picked]
+    if s.kind == "categories":
+        return categories_of(text, s.label)
     if not text:
         raise ConfigError(f"{s.label}: no value")
     return text
@@ -611,6 +721,10 @@ def merge(per_file: list[dict]) -> dict:
             # the files that name it, together: more is shown, never less
             union = {v for value in known for v in value}
             out[key] = [o.lower() for o in s.options if o.lower() in union]
+        elif s.kind == "categories":
+            # the files that name it, together: more is shown, never less
+            union = {k for value in known for k in (REVIEW_CATEGORIES if value == ["all"] else value)}
+            out[key] = ["all"] if union >= set(REVIEW_CATEGORIES) else [k for k in REVIEW_CATEGORIES if k in union]
         elif key in _ORDER:
             out[key] = (min if key in _LOWEST else max)(known, key=_ORDER[key].index)
         elif key in _LOWEST:
@@ -721,7 +835,7 @@ def show(root: Path, directory: str) -> dict:
             continue                                     # read from an older file, never offered
         from_ = inherited.get(s.key)
         value = mine.get(s.key)
-        if s.kind == "choices":
+        if s.kind in ("choices", "categories"):
             # as the file writes them ("Urgent, Important"), never the stored keys one a line
             value = _render(s, value) if value is not None else None
             from_ = _render(s, from_) if from_ is not None else None
@@ -796,6 +910,8 @@ def _render(s: Setting, value) -> str:
         return f"{value}/100"
     if s.kind == "choices":
         return ", ".join(o for o in s.options if o.lower() in value)
+    if s.kind == "categories":
+        return "all" if value == ["all"] else ", ".join(CATEGORY_NAME[k] for k in value)
     return str(value)
 
 
@@ -933,7 +1049,9 @@ def set_value(text: str, s: Setting, raw: str | None) -> str:
                 body = blank_comments(lines[hit]).strip()       # the options stay outside, never nested
                 lines[hit] = _with_comment(f"<!-- {body} -->", lines[hit], after)
         return "\n".join(lines)
-    body = f"- {s.label}: {_render(s, value_of(s, raw))}"
+    checked = value_of(s, raw)
+    # a line of categories keeps the words written ("Bugs, Injection Attacks"), not every key they stand for
+    body = f"- {s.label}: {' '.join(raw.split()) if s.kind == 'categories' else _render(s, checked)}"
     if hit is not None:
         lines[hit] = _with_comment(body, lines[hit], _setting_line(s, lines[hit])[1])
     else:
