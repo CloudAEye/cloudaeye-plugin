@@ -52,6 +52,7 @@ The commands run in Claude Code opened in a Git repository, and need Git 2.30 or
 | `/cloudaeye:add-tests` | Generate unit tests for an open PR and post them as review suggestions. |
 | `/cloudaeye:explain` | Explain a Jira or GitHub issue using the code it touches. |
 | `/cloudaeye:create-issue` | File review findings as Jira tickets or GitHub issues. |
+| `/cloudaeye:review-feedback` | Tell CloudAEye a review finding was wrong (`#3 why`) or useful (`--up`), for learning; `--create-rule` also saves a review rule from it. Learning needs Learning from Feedback on. |
 
 - None of them edits your code. `/cloudaeye:implement` returns a plan, and Claude applies it.
 - `/cloudaeye:help inspect` prints one command's full manual. It works offline, with no sign-in.
@@ -104,6 +105,7 @@ Your team's settings live in `.cloudaeye.config` and `.cloudaeye.rules` files yo
 - `ultrareview` on a PR posts its whole report as one comment, edited in place when run again. It names reviewers and never requests them.
 - `control-flow`, `review-arch` and `risk-score` post their card on a pull request, once per commit; the risk card is edited in place.
 - `add-docs` and `add-tests` post suggestions on the pull request, and `create-issue` files tickets. All three ask first.
+- `review-feedback` records your vote on a finding, and with `--create-rule` saves a review rule for your organisation.
 - `assign-reviewer` requests the review from the recommended reviewer when they can review in the repository, and from anyone else only when you name them.
 - `config` writes only `.cloudaeye.config` and `.cloudaeye.rules` in your working tree, and never commits them. It sends their text to CloudAEye, which works out the change and sends back what to write.
 - `create-owners` writes only `.OWNERS.md` files in your working tree, and never commits them. CloudAEye works them out and sends back what to write.

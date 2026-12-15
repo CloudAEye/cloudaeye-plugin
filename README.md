@@ -43,10 +43,11 @@ The coding agent writes the code. CloudAEye helps you ship it with confidence.
 | `/cloudaeye:add-tests` | Generate unit tests for an open PR and post them as review suggestions. |
 | `/cloudaeye:explain` | Explain a Jira or GitHub issue using the code it touches. |
 | `/cloudaeye:create-issue` | File review findings as Jira tickets or GitHub issues. |
+| `/cloudaeye:review-feedback` | Tell CloudAEye a review finding was wrong (`#3 why`) or useful (`--up`), for learning; `--create-rule` also saves a review rule from it. Learning needs Learning from Feedback on. |
 
 None of them edits your code. `/cloudaeye:implement` returns a plan, and Claude applies it.
 
-**What writes outside your machine:** `check` posts its report on the pull request, and `ultrareview` on a PR posts its whole report as one comment (edited in place when run again; reviewers are named, never requested); `add-docs`, `add-tests` and `create-issue` ask first; `control-flow`, `review-arch` and `risk-score` post their card on a pull request and reply with a summary and its link (once per commit; the risk card is edited in place); `assign-reviewer` requests the review from the recommended reviewer when they can review in the repository, and from anyone else only when you name them; `explain` may comment on a Jira issue. `config` writes only `.cloudaeye.config` and `.cloudaeye.rules` in your working tree, and never commits them.
+**What writes outside your machine:** `check` posts its report on the pull request, and `ultrareview` on a PR posts its whole report as one comment (edited in place when run again; reviewers are named, never requested); `add-docs`, `add-tests` and `create-issue` ask first; `review-feedback` records your vote on a finding (and, with `--create-rule`, saves a review rule for your organisation); `control-flow`, `review-arch` and `risk-score` post their card on a pull request and reply with a summary and its link (once per commit; the risk card is edited in place); `assign-reviewer` requests the review from the recommended reviewer when they can review in the repository, and from anyone else only when you name them; `explain` may comment on a Jira issue. `config` writes only `.cloudaeye.config` and `.cloudaeye.rules` in your working tree, and never commits them.
 
 `/cloudaeye:help inspect` prints one command's full manual. It works offline, with no sign-in.
 
