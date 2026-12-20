@@ -1,6 +1,6 @@
 ---
 name: risk-score
-description: Assess the change risk of an open pull request, or of your change before you push it — who wrote it, what it touches, and what those files and that author have been through over the last few weeks (bugs, rework, ownership, the author's pull requests, AI slop, test coverage) — and say whether it needs a human reviewer and why. Reports a risk score out of 100 with its band (low / medium / high), this PR's AI slop score, the bugs and rework in the files it changes beside the repository's rates, a verdict and the next step, what needs attention, the author with only the trends that got worse, and each changed file with bugs as a code area (stability, regression rate, rework, recent issues); it names no reviewer, never edits code and finds no bugs in the change itself.
+description: Assess the change risk of an open pull request, or of your change before you push it — who wrote it, what it touches, and what those files and that author have been through over the last few weeks (bugs, rework, ownership, the author's pull requests, AI slop, test coverage) — and say whether it needs a human reviewer and why. Reports a risk score out of 100 with its band (low / medium / high), this PR's AI slop score, the bugs and rework in the files it changes beside the repository's rates, a verdict and the next step, what needs attention, the author with only the trends that got worse, and each changed file with bugs as a code area (stability, regression rate, rework, recent issues); it names no reviewer, never edits code and finds no bugs in the change itself. On a pull request it posts the card as a comment, edited in place when run again.
 when_to_use: Use when the user asks how risky a pull request is, whether it can be merged without a careful review, or for a change-risk card. Also before a commit, on the working tree, to see how risky a change is before opening a pull request. Not for who should review it. The history is the repository's, read on GitHub.
 argument-hint: "[#PR [days]] | [--days N]  (no PR number: your working tree)"
 allowed-tools: Read, Grep, Glob, LS
@@ -160,7 +160,7 @@ which needs a pull request), and **nothing can be posted**.
    | field | what to do with it |
    |---|---|
    | `verdict` | `review` — say *human review required* first; `approve` — *no extra review needed*. |
-   | `score` | The risk score out of 100, as the card prints it. Never say how it is built (weights, points per row): the result does not carry them, on purpose. |
+   | `score` | The risk score out of 100, as the card prints it. Do not state weights or points per row: the result does not carry them, on purpose. If the user asks how the score is built, say that and name the rows the card shows. |
    | `band` | `low`, `medium` or `high`. **Empty means too little was measured to name one** — say that, never "low". |
    | `next_step` | The one action to suggest, chosen by rule, already on the card. If you mention it again, say it as given; do not add others. |
    | `slop` | This PR's AI slop score (`score`, `band`) and where it came from (`ran`: `ran` — reviewed for this card; `reused` — an earlier review or risk card at this commit, nothing paid twice). `measured: false` blocks automatic approval: say so. |
@@ -173,8 +173,8 @@ which needs a pull request), and **nothing can be posted**.
 ## Notes
 
 - **Quote the numbers the card prints, never others.** Do not compute, round
-  or re-derive a score from the rows. State the score plainly: never call it
-  uncalibrated, approximate or provisional.
+  or re-derive a score from the rows. State the score plainly, with no caveats of
+  your own. If the user asks how reliable it is, answer from what the card says.
 - **The author rows are about the pull request, not a judgement of the
   person.** Report them as the facts they are — counts and links.
 - **Name no reviewer.** The card says whether a human must review the change,

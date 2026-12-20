@@ -132,9 +132,9 @@ There is deliberately **no severity flag.** A floor drops findings before they a
 
    - **`band_source: "judged"`, when present.** The arithmetic's band was moved one step after a model weighed the evidence — `band_reason` says why and `arithmetic_band` is what it moved from. The card already prints all three; do not drop them when summarising, and do not present the judged band as if the arithmetic produced it. When the field is absent the band is the arithmetic's and there is nothing to explain.
 
-   - **`total` is the score, out of 100, with `band` beside it.** Quote both as the card prints them (*60 / 100, High likelihood of low-quality code*). Never compute another number from the bars or the finding counts. State the score plainly: never call it uncalibrated, approximate or provisional, and add no notes on how complete each check is.
+   - **`total` is the score, out of 100, with `band` beside it.** Quote both as the card prints them (*60 / 100, High likelihood of low-quality code*). Never compute another number from the bars or the finding counts. State the score plainly, with no caveats of your own. If the user asks how reliable it is, say what the card's footnote says: the score is not yet validated against a labelled sample.
 
-   - **Never say how the score is built.** No weights, no points per signal, no "out of N points measured": the result does not carry them, on purpose. When `unmeasured` is not empty, say the score covers only the signals that could be measured, and name the others.
+   - **Do not state how the score is weighted.** No weights, no points per signal, no "out of N points measured": the result does not carry them, on purpose. If the user asks how the score is built, say that it reads the nine signals the card lists and that the result does not include their weights. When `unmeasured` is not empty, say the score covers only the signals that could be measured, and name the others.
 
    - **Never report `unmeasured` as clean.** Each entry is a signal nothing looked at, which is a different statement from a signal that found nothing. If the user's question was "is this change slop?", an answer that quietly omits three unmeasured signals is not an answer. Name them and say why in one line — the card already carries the reason.
 

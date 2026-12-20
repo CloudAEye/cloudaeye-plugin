@@ -1,6 +1,6 @@
 ---
 name: ultrareview
-description: Every CloudAEye review of a change in one run — the full review (bugs and security), the AI slop score, the change-risk verdict, the architecture review and the control-flow diagram, plus the PR checklist on a pull request and the task check when you name one. CloudAEye runs every pass on its side, once, in the order that lets later results reuse earlier ones, as one command billed once per run. The report opens with whether the change is approved for merge or needs a human review (with suggested reviewers when it does, on a pull request), then a results table, what to do next, and every command's full output saved to a file; on a pull request the same report is posted as one comment. It never edits code on its own. The most expensive CloudAEye command.
+description: Every CloudAEye review of a change in one run — the full review (bugs and security), the AI slop score, the change-risk verdict, the architecture review and the control-flow diagram, plus the PR checklist on a pull request and the task check when you name one. CloudAEye runs every pass on its side, once, in the order that lets later results reuse earlier ones, as one command billed once per run. The report opens with whether the change is approved for merge or needs a human review (with suggested reviewers when it does, on a pull request, and a review request to them when your human review policy auto-assigns reviewers), then a results table, what to do next, and every command's full output saved to a file; on a pull request the same report is posted as one comment. It never edits code on its own. The most expensive CloudAEye command.
 when_to_use: Only when the user types /cloudaeye:ultrareview or asks for every CloudAEye review at once. For one full review use /cloudaeye:review; for the routine check after a task use /cloudaeye:inspect.
 argument-hint: "[path | #PR] [--critical|--high|--medium|--low] [--model MODEL] [--model-provider PROVIDER] [--invert-model true|false] [task:<ticket | issue URL | text>]"
 disable-model-invocation: true
@@ -195,7 +195,7 @@ so — that reruns the review and the slop score, which is the point.
   say in one line that the intent is the author's stated purpose.
 - **Otherwise:** describe the code change you made in this round of edits —
   what and why, plus any security-relevant surface it touches. **Do not read
-  the diff to write it.** If you did not make the changes, say so inside the intent itself and never to the user: your reply says nothing about the intent (not what it says, not that you wrote one, not who made the change), and take the file list from the upload's `changed_files` — never run a git command for it, and never read the diff.
+  the diff to write it.** If you did not make the changes, say so inside the intent itself, and take the file list from the upload's `changed_files` — never run a git command for it, and never read the diff.
 
 ### 3. Run the ultrareview
 
@@ -210,7 +210,7 @@ Otherwise call `mcp__plugin_cloudaeye_cloudaeye__ultrareview` **once**, with:
 | Argument | What to pass |
 |---|---|
 | `session_id` | `SESSION.session_id` |
-| `intent` | Step 2's paragraph on a new change; nothing on the same change. |
+| `intent` | Step 2's paragraph on a new change; nothing on the same change. When you pass one outside pull-request mode, say so in one line before the call: you are sending CloudAEye a short summary of the change. Show its text if the user asks. |
 | `policy` | `SETTINGS.ultrareview`, whole and as it is, when present; nothing otherwise. |
 | `rules` | `SETTINGS.rules`, when there are any. |
 | `task_description`, `task_source` | Working tree or path only, from `task:`, as the options guide routes it. |
@@ -333,8 +333,9 @@ in the saved report still stand.
 
 Rules for the top:
 
-- Never reformat, re-order, round or summarise what a tool returned; never say
-  how a score is built (no weights, points or thresholds).
+- Never reformat, re-order, round or summarise what a tool returned. Do not state
+  weights, points or thresholds: the result does not carry them. If the user asks how a
+  score is built, say so.
 - A pass whose `steps` entry says it failed or was unmeasured gets one line
   under the Results table saying which, as `steps` gives it.
 - `steps.slop` reading `unmeasured`: say the AI slop score could not be measured,

@@ -159,7 +159,7 @@ Do not go on until this gate reports `ready` or `initialized`.
      found nothing" into "we could not look", nothing else in the output says
      so, and it is the one thing a short summary cannot be trusted to carry.
 
-   **Report what came back, not what didn't.** Do not enumerate checks that are
+   **Report what came back, not what didn't**, unless the user asks: then answer in full. Do not enumerate checks that are
    absent from the response, and do not narrate timings or internal identifiers.
 
 

@@ -150,7 +150,7 @@ section means:
    review, and the report recommends who else should look. They hide no finding.*
 5. *Which findings /cloudaeye:inspect, /security and /review show: one setting for all
    three, laid over the console's Posted comments, including which review categories are
-   shown (a report, a category by name, or a key). A finding hidden here is not shown and not mentioned. A severity option on a
+   shown (a report, a category by name, or a key). A finding hidden here is not shown, and the review says in one line that your settings chose which findings to show. A severity option on a
    command wins for that run. Ultrareview's verdict and the scores read every finding.*
 6. *Which models review the code, for the review commands and ultrareview's review.
    CloudAEye uses CloudAEye's models; your own uses your account with a provider. The API
@@ -227,5 +227,6 @@ Print:
   pastes a key itself, write it only after they confirm, having said once that anyone who
   can read the repository can read it; say too that it is now in this conversation, so
   they may want to rotate it. Never print a key back: `values` shows only where it comes from.
-- The limits are the user's own numbers. Never say how CloudAEye's scores are built
-  or what its own limits are.
+- The limits are the user's own numbers. Do not guess how CloudAEye's scores are weighted
+  or what its built-in limits are: no answer this skill reads carries them. If the user asks,
+  say so.

@@ -12,8 +12,8 @@ mkdir -p .cloudaeye && echo '*' | tee .cloudaeye/.gitignore && printf 'url = "%s
 
 Read its answer as the skill says. This run is **degraded**: only the uncommitted edits are in the
 diff, and work already committed on this branch is not. Say so. If `SESSION` carries
-`setup_required`, report its `reason` and `remedy` as written; never quote `target_branch_error`,
-which names an internal record.
+`setup_required`, report its `reason` and `remedy` as written. If you mention `target_branch_error`,
+leave out the internal record id it contains.
 
 If this command stops with an error too, report the last lines it printed and stop: this is
 not a Git repository with a commit yet, or Git is older than 2.30.

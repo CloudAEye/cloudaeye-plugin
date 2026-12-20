@@ -102,7 +102,7 @@ Your team's settings live in `.cloudaeye.config` and `.cloudaeye.rules` files yo
 **Writes outside your machine**
 
 - `check` posts its report on the pull request.
-- `ultrareview` on a PR posts its whole report as one comment, edited in place when run again. It names reviewers and never requests them.
+- `ultrareview` on a PR posts its whole report as one comment, edited in place when run again. It names reviewers, and requests their review only when your ultrareview human review policy auto-assigns reviewers.
 - `control-flow`, `review-arch` and `risk-score` post their card on a pull request, once per commit; the risk card is edited in place.
 - `add-docs` and `add-tests` post suggestions on the pull request, and `create-issue` files tickets. All three ask first.
 - `review-feedback` records your vote on a finding, and with `--create-rule` saves a review rule for your organisation.
@@ -114,6 +114,7 @@ Your team's settings live in `.cloudaeye.config` and `.cloudaeye.rules` files yo
 **What leaves your machine**
 
 - Commands on your changes upload a `git diff` of your change (new files included) with `curl`. The diff is taken through a copy of git's index in a gitignored `.cloudaeye/` folder, so your own index is never changed. The upload's address and its write-only token for this session are kept in `.cloudaeye/upload.curl`, which `curl` reads, so the command is the same on every run and Claude Code's "don't ask again" covers it.
+- Review commands (`inspect`, `security`, `review`, `ultrareview`) and `check-task` on your changes also send a short summary of the change, which Claude writes from your session: what was changed and why. It tells the reviewer what the change is for. Claude says when it sends one, and shows you the text if you ask. On a pull request they use the pull request's own title and description instead. `describe` sends your original task request, and `ask` may send a short note on your edit.
 - Review commands (`inspect`, `security`, `review`, `ultrareview`) and `control-flow` send your `.cloudaeye.config` and `.cloudaeye.rules` files with the change, so CloudAEye can apply your team's settings.
 - Long reports (`review-arch`, `control-flow`, `risk-score`, `slop-score`, `ultrareview`) print a short version in the terminal and save the whole report, diagrams included, to `.cloudaeye/reports/<command>.md`, downloaded with `curl`; it never passes through the model.
 - Pull-request commands (`#412`), `triage-prs` and `assign-reviewer` upload no code: CloudAEye reads GitHub itself. `assign-reviewer` sends any `.OWNERS.md` files in your working tree.

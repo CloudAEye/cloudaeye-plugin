@@ -1,6 +1,6 @@
 # CloudAEye plugin: privacy policy
 
-Last updated: 19 November 2026
+Last updated: 20 December 2026
 
 This policy covers the CloudAEye plugin for Claude Code and the CloudAEye service it connects to
 (`https://api.cloudaeye.com/mcp`), run by CloudAEye. It describes what the plugin sends, what the
@@ -12,6 +12,12 @@ covered by the [CloudAEye privacy policy](https://www.cloudaeye.com/privacy-poli
 - **Your code change.** A command on uncommitted work uploads that change's `git diff`, new files
   included. A command on a pull request uploads nothing from your machine: the service reads the
   pull request from your Git provider through the integration your organisation connected.
+- **A summary of the change.** With a review of uncommitted work (`inspect`, `security`,
+  `review`, `ultrareview`, `check-task`), Claude sends a short summary it writes from your Claude
+  Code session: what was changed and why, and any finding you asked the review to leave alone.
+  Claude says when it sends one, and shows you the text if you ask. A review of a pull request
+  uses the pull request's own title and description instead. `/cloudaeye:describe` sends your
+  original task request, and `/cloudaeye:ask` may send a short note on your edit.
 - **Your team's settings files**, when present: `.cloudaeye.config` and `.cloudaeye.rules`, sent
   with the change and read to apply your team's settings. They are not stored.
 - **Ownership files.** `/cloudaeye:assign-reviewer` and `/cloudaeye:create-owners` send the
