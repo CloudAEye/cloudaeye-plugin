@@ -19,8 +19,8 @@ Find the remote's default branch with this read-only command:
 git symbolic-ref --short refs/remotes/origin/HEAD
 ```
 
-It prints `origin/<name>`; `<name>` is `BASE_BRANCH`. Ask `Branch to monitor [BASE_BRANCH]:`. Enter
-keeps `BASE_BRANCH`. The default is never the branch the user is working on. When the command printed
+It prints `origin/<name>`; `<name>` is `BASE_BRANCH`. End your message with this line, exactly, and
+wait for the answer: `Branch to monitor [BASE_BRANCH]:`. An empty answer keeps `BASE_BRANCH`. The default is never the branch the user is working on. When the command printed
 nothing, require an answer: one branch name, with no spaces, no `..` and no leading `-`. Call
 `initialize_repository` again with `monitor_branch` set to it. Use
 that same value on every later call.
@@ -36,10 +36,9 @@ and stop.
 
 ## `setup_required`
 
-The repository is not connected to CloudAEye yet. Give the user `INIT.integration_url` as a link to
-open (only an `https://` address).
-
-Tell the user to finish connecting in the browser. Then call `initialize_repository` every 10
+The repository is not connected to CloudAEye yet. **Before the first check**, print
+`INIT.integration_url` as a link in a message of its own (only an `https://` address), and tell the
+user to open it and finish connecting in the browser. Then call `initialize_repository` every 10
 seconds, at most 30 times, with the same `provider`, `repo_url`, `monitor_branch` and
 `connection`.
 `provider_connected` alone is not success: wait for `ready` or `initialized`.

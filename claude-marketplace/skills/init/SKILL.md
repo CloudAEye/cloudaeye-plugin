@@ -47,8 +47,9 @@ allowed-tools: Read, Grep, Glob, LS
      `CONNECTION` to the chosen entry's `id` (never its `name`) and retry once with
      the same `provider`, `repo_url` and `monitor_branch` plus `connection=CONNECTION`.
      If it answers `connection_required` again, report its `reason` and stop.
-   - `setup_required`: give the user `integration_url` as a link to open (only
-     an `https://` address), tell them to finish connecting in the browser, then poll every 10 seconds for at most 30 attempts. Each poll
+   - `setup_required`: **before the first check**, print `integration_url` as a link in a
+     message of its own (only an `https://` address) and tell the user to open it and finish
+     connecting in the browser, then poll every 10 seconds for at most 30 attempts. Each poll
      must call initialization with the original `provider` and `repo_url`, the
      same `monitor_branch=MONITOR_BRANCH` and, once chosen, the same
      `connection=CONNECTION`; replace `INIT` with each response. Continue
