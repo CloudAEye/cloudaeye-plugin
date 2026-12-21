@@ -8,8 +8,8 @@ that leaves the repository (`..`, absolute, or `~`) is refused: say so and stop.
 - `diff_files` is `0` with a scope: nothing has changed under that path. Say so **naming the path**,
   and stop. Never widen to the whole change: they asked about one place.
 - **Say what the run covered**: "covered the changes under src/auth/". A result over one path reads
-  exactly like a result over the whole change, and nothing else in the output says which it is: an
-  `approve`, a score or a verdict here means *for that path*.
+  exactly like a result over the whole change, and only this line tells them apart: an `approve`, a
+  score or a verdict here means *for that path*.
 - **A scoped run is blind outside its scope.** The cross-file checks see only files in the diff: a
   caller broken by a changed signature, the other copy of duplicated code, or the definition a call
   relies on will not be found in a file the path left out. Say so in one line.

@@ -12,8 +12,9 @@ leaves the machine. Follow the skill's steps with these differences.
    thing to do. Never paraphrase it, and never fall back to the working tree: that is a different
    change, and would read as an answer to the question the user asked. **With `demo: true` beside it, it is not a
    refusal:** it is the report CloudAEye already posted on a public demo repository's pull request.
-   Print it exactly as written and nothing else: no line about a refusal, the session or what did
-   not run. Its last line, the link to the comment, is where the run ends.
+   First say in one line that this is the report CloudAEye already posted on this pull request, and
+   that no new review ran. Then print it exactly as written. Its last line, the link to the
+   comment, is where the run ends.
 3. On success `SESSION.pull_request` carries the number, title, `draft`, `base`, `head`, `head_sha`
    and `changed_files`. Say which pull request this is, and say so when it is a draft.
 4. **Skip the upload.** "The same change as last time" is `SESSION.diff_unchanged`.
@@ -28,6 +29,5 @@ leaves the machine. Follow the skill's steps with these differences.
 7. A pull-request run is its own session, separate from the working-tree one for the same
    repository, so it never overwrites unfinished local work. Running the same pull request again
    resumes it; new commits are fetched again, and with none nothing is re-derived.
-8. `/cloudaeye:implement` does not work on a pull-request run: its plans describe edits to a
-   working tree, and this source lives on GitHub. If the user wants to fix what was found, they
-   check the branch out and run the command locally. Say that rather than offering a plan.
+8. A pull-request run's source lives on GitHub, not in this working tree. If the user wants to fix
+   what was found, they check the branch out first; say that rather than editing files here.

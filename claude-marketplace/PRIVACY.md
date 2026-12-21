@@ -1,6 +1,6 @@
 # CloudAEye plugin: privacy policy
 
-Last updated: 19 November 2026
+Last updated: 21 December 2026
 
 This policy covers the CloudAEye plugin for Claude Code and the CloudAEye service it connects to
 (`https://api.cloudaeye.com/mcp`), run by CloudAEye. It describes what the plugin sends, what the
@@ -10,38 +10,37 @@ covered by the [CloudAEye privacy policy](https://www.cloudaeye.com/privacy-poli
 ## What the plugin sends
 
 - **Your code change.** A command on uncommitted work uploads that change's `git diff`, new files
-  included. A command on a pull request uploads nothing from your machine: the service reads the
-  pull request from your Git provider through the integration your organisation connected.
+  included unless git ignores them. A command on a pull request uploads nothing from your machine:
+  the service reads the pull request from GitHub through the integration your organisation connected.
+- **A summary of the change.** With a review of uncommitted work that is new since the last review,
+  Claude sends a short summary it writes from your Claude Code session: what was changed and why,
+  what it touches that matters for security, and any finding or risk you asked the review to leave
+  alone. Claude says when it sends one, and shows you the text if you ask. A review
+  of a pull request uses the pull request's own title and description instead.
+- **Which repository and branch.** Each command sends the repository's remote address, the current
+  branch and its commit, and the commit the change is compared against; `/cloudaeye:init` sends the remote address and the branch you choose to
+  compare against.
 - **Your team's settings files**, when present: `.cloudaeye.config` and `.cloudaeye.rules`, sent
   with the change and read to apply your team's settings. They are not stored.
-- **Ownership files.** `/cloudaeye:assign-reviewer` and `/cloudaeye:create-owners` send the
-  `.OWNERS.md` files in your working tree.
-- **Line counts from `git blame`**, for `/cloudaeye:create-owners` only: for each file, how many
-  lines each author wrote and when, under the author's name and email address as git records them.
-  No code and no commit messages. The service keeps a one-way digest of each email address, never
-  the address itself.
 
-The plugin reads no credentials from your machine and sends nothing to any other service. Reports
-it downloads are saved in the repository's gitignored `.cloudaeye/` folder and stay there until
-you delete them.
+The plugin reads no credentials from your machine. Apart from fetching the compared branch from your
+repository's own Git remote, it contacts no other service.
 
 ## What the service receives besides
 
 - **Your sign-in.** You sign in with your CloudAEye account (OAuth). It identifies your
-  organisation and your account. Some commands use your GitHub username, which the service takes
-  from your sign-in and remembers for your account.
-- **Repository context.** When you connect a repository with `/cloudaeye:init`, CloudAEye indexes
-  its code so that reviews can see callers, definitions and history beyond the change. To answer a
-  command it may also read issues, pull requests, review history and file history from your Git
-  provider, and tickets from Jira, through the integrations your organisation connected.
+  organisation and your account.
+- **Repository context.** When you connect a repository with `/cloudaeye:init`, CloudAEye indexes its code so that reviews
+  can see callers and definitions beyond the change. To answer a command it also reads the pull
+  request under review, and the changed files as they were before the change, from your Git
+  provider, through the integration your organisation connected.
 - **Usage records.** For each command: which command ran, when, for which repository and pull
   request, its outcome, and how many AI model tokens it used.
 
 ## How it is used
 
-Only to run the commands you ask for, show their results to you and your team, post the results
-you ask to have posted on a pull request or ticket, and account for usage and billing. CloudAEye
-does not sell personal information.
+Only to run the commands you ask for, show their results to you, and account for usage and
+billing. CloudAEye does not sell personal information.
 
 ## AI model providers
 
@@ -49,12 +48,16 @@ To review code, the service sends the relevant code and context to the AI model 
 for your organisation in the CloudAEye console: CloudAEye's default provider, or a provider and key
 your organisation supplies. That provider's handling of the data is governed by its own terms.
 
+## Vulnerability lookups
+
+When a security or full review covers a change that moves a dependency to another version, the service looks
+up that package's name and version in [OSV.dev](https://osv.dev), a public vulnerability database run by
+Google, and may read the published fix on GitHub. It sends no code and nothing about you or your organisation.
+
 ## Where results go
 
-Results stay with you unless a command posts them. Pull-request commands post their reports and
-suggestions on the pull request; `/cloudaeye:create-issue` files tickets; `/cloudaeye:review-feedback` records your vote on a finding, and with `--create-rule` saves a review rule; `/cloudaeye:explain` may
-comment on a Jira issue; `/cloudaeye:assign-reviewer` requests a review on GitHub. Anything posted
-stays under your Git provider's or tracker's control.
+Results stay with you. The plugin's commands show their findings in Claude Code and post nothing on
+a pull request, an issue or a ticket.
 
 ## How long it is kept
 
@@ -62,9 +65,9 @@ stays under your Git provider's or tracker's control.
 
 | Data | Kept |
 |---|---|
-| Uploaded changes, staged files, review results and `git blame` counts | deleted after 7 days without activity |
+| Uploaded changes, staged files and review results | deleted after 7 days without activity |
 | Settings files | not stored |
-| The review session's record (repository, branch, the task you checked against) | deleted after 30 days without activity |
+| The review session's record (repository, branch and the summary of the change) | deleted after 30 days without activity |
 | Command results in the queue | removed after 7 days; the job record after 30 days |
 
 **What CloudAEye produces or reads itself**, rather than receiving from the plugin, is kept while
@@ -72,7 +75,6 @@ your organisation uses CloudAEye:
 
 | Data | Why |
 |---|---|
-| Per-pull-request summaries (checklist results, suggested reviewers), which CloudAEye generates | so a repeated command answers without running again |
 | The repository index, which CloudAEye builds from your Git provider | so reviews can see beyond the change |
 | Usage records | for your organisation's usage and billing |
 
