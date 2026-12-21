@@ -1,7 +1,7 @@
 ---
 name: security
 description: Security review of the uncommitted changes in this repo, of one file or directory of them, or of an open pull request given its number — OWASP-style application security plus the LLM, AI-agent and MCP surfaces, and secrets leaked on the changed lines. Reports findings with file, line and severity; it never edits code on its own.
-when_to_use: Use when the change touches auth, untrusted input, secrets, crypto, deserialization, prompts, tool definitions or agent orchestration, or whenever the user asks for a security review.
+disable-model-invocation: true
 argument-hint: "[path | #PR] [--critical] [--model MODEL] [--model-provider PROVIDER] [--invert-model true|false]"
 allowed-tools: Read, Grep, Glob, LS
 ---
@@ -29,15 +29,7 @@ again and again, with no pause, while `status` is `queued`, `running` or
 
 ## When to run
 
-The user invoked `/cloudaeye:security`, or asked for a security review of the pending change. This is the **only** skill that turns the security prompts on for a security-only pass — `/cloudaeye:inspect` deliberately runs bugs only, and `/cloudaeye:review` runs both.
-
-Do not run this uninvited after an ordinary coding task. Do suggest it (without running it) when the change touches:
-
-- authentication, authorization, session or token handling
-- input arriving from an untrusted source (HTTP, queue, file upload, CLI)
-- deserialization, XML parsing, template rendering, shell or SQL construction
-- secrets, credentials, crypto, or anything written to logs
-- LLM prompts, tool/function definitions, MCP servers, or agent loops
+The user typed `/cloudaeye:security`; it never starts on its own. It runs the security prompts alone: `/cloudaeye:inspect` runs bugs only, and `/cloudaeye:review` runs both.
 
 ## What the user typed
 
@@ -121,14 +113,14 @@ arguments call for, in one turn, before step 1.
    - The `verdict` (`approve` / `request_changes`).
    - **Report what came back, not what didn't.** Don't list report types that produced no findings, don't quote timings, file counts or detector names that worked, and don't explain which prompts didn't fire. A diagnostic field the response *does* carry is there because it changes what the result means — those you report.
    - Every finding, grouped by `report_type`, with file, line, fix priority (`fix_priority_label`), severity (`severity_label`), and message. Keep the report-type grouping — "application security", "LLM/agent security", and "leaked secret" are different audiences and different fixes. Put `SECRET_REPORT` findings **first**: a committed credential is the one finding here with a clock on it.
-   - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is what the user types back at `/cloudaeye:implement [1,3]`, and the server resolves it against its own stored report, so a list you renumbered would aim the fix at the wrong finding.
+   - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is how the user names the findings to fix, and the server keeps the same numbers for this review, so a list you renumbered would point at the wrong finding.
    - When the response carries `secret_scan.detector == "regex-scanner"`, say so in one line alongside a clean secret result: gitleaks isn't installed on the server, so only prefixed tokens were checked, not high-entropy strings. Don't mention it when secrets *were* found, and don't mention it at all when the detector was gitleaks.
-   - If there are findings, ask which (if any) to fix, and say they can answer with the numbers — "1 and 3", or `/cloudaeye:implement [1,3]` for a plan. Do not start editing until the user replies.
+   - If there are findings, ask which (if any) to fix, and say they can answer with the numbers, such as "1 and 3". Do not start editing until the user replies.
 
 ## Notes
 
 - Submit analysis once, resolve its response using **Queued Result**, report the output, then stop. No fix-and-retry loop inside the skill.
-- **What it runs:** application security (injection, auth and access control, sensitive data, deserialization, misconfiguration, XXE); the LLM, AI-agent and MCP security surfaces, attached server-side only to files with matching evidence, so a repository with none of that code pays nothing for them; and hardcoded credentials on the changed lines, whose value is never carried anywhere — not in the finding, not in a prompt.
+- **What it runs:** application security (injection, auth and access control, sensitive data, deserialization, misconfiguration, XXE); the LLM, AI-agent and MCP security surfaces, attached server-side only to files with matching evidence, so a repository with none of that code pays nothing for them; known vulnerabilities in the dependency versions the change brings in; and hardcoded credentials on the changed lines, whose value is never carried anywhere — not in the finding, not in a prompt.
 - Bug-only categories (performance, dead imports, duplicate code) do **not** run here. For bugs and security in one pass, use `/cloudaeye:review`.
 - Pre-commit only: the diff is `git diff` against the fork point. Committing moves `HEAD`; the review session persists and its recorded `head` is refreshed on the next call.
 - A clean `approve` means no finding cleared the reviewer's confidence bar on the changed lines — it is not a security audit of the whole repo. Say so if the user reads it as one.

@@ -182,7 +182,7 @@ Sign-in needs an interactive client, so unattended CI is not supported yet.
 
 ## Privacy
 
-How CloudAEye handles your data: [Plugin privacy policy](https://github.com/CloudAEye/cloudaeye-plugin/blob/main/claude-marketplace/PRIVACY.md) · [Website privacy policy](https://www.cloudaeye.com/privacy-policy.html) · [Terms](https://www.cloudaeye.com/terms.html). Questions: support@cloudaeye.com.
+How CloudAEye handles your data: [Plugin privacy policy](https://github.com/CloudAEye/cloudaeye-plugin/blob/main/PRIVACY.md) · [Website privacy policy](https://www.cloudaeye.com/privacy-policy.html) · [Terms](https://www.cloudaeye.com/terms.html). Questions: support@cloudaeye.com.
 
 ## License
 
@@ -213,11 +213,13 @@ scripts/                          its steps: repository detection, the upload, s
 resources/config/                 the templates a new .cloudaeye.config and .cloudaeye.rules start from
 resources/skills/                 instructions a skill reads only when it needs them
 tests/                            the tests of both editions (python -m pytest tests; needs git)
-claude-marketplace/               the edition in Anthropic's plugin directory: no scripts, a fixed server address
+PRIVACY.md                        this edition's privacy policy
+claude-marketplace/               the edition in Anthropic's plugin directory: four commands, no scripts, a fixed server address
 ```
 
 Everything above `claude-marketplace/` is the plugin this README describes, installed from CloudAEye's
-marketplace. `claude-marketplace/` is a second edition of the same commands, the one Anthropic's
-plugin directory lists; Claude Code never loads it from here. See [CONTRIBUTING.md](CONTRIBUTING.md).
+marketplace. `claude-marketplace/` is a second edition of four of its commands (init, inspect,
+security, review), the one Anthropic's plugin directory lists, through a copy in
+`CloudAEye/cloudaeye-claude-plugin`; Claude Code never loads it from here. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Adding a command: add it to the Commands table above (help reads it), to `claude-marketplace/`, and to the documentation's Skills & Commands and User Guide pages.
+Adding a command: add it to the Commands table above (help reads it) and to the documentation's Skills & Commands and User Guide pages. It goes into `claude-marketplace/` only once the directory has passed the four.

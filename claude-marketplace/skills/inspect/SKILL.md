@@ -1,7 +1,7 @@
 ---
 name: inspect
 description: Bug-hunting CloudAEye pass over the uncommitted changes in this repo, over one file or directory of them, or over an open pull request given its number — logic errors, edge cases, input validation, error handling, concurrency, dead imports. Security is left to its own pass, so this is the cheap one to run after finishing a coding task. Reports findings; it never edits code on its own.
-when_to_use: Use after completing a coding task and before reporting done, or when the user asks you to check or review what you just changed. Security categories are opt-in — use /cloudaeye:security or /cloudaeye:review for those.
+disable-model-invocation: true
 argument-hint: "[path | #PR] [--critical] [--model MODEL] [--model-provider PROVIDER] [--invert-model true|false]"
 allowed-tools: Read, Grep, Glob, LS
 ---
@@ -112,13 +112,13 @@ arguments call for, in one turn, before step 1.
    - The `verdict` (`approve` / `request_changes`).
    - **Report what came back, not what didn't.** Don't list report types that produced no findings, don't quote timings, file counts or detector names that worked, and don't explain which prompts didn't fire. A diagnostic field the response *does* carry is there because it changes what the result means — those you report.
    - The full list of `findings` (file, line, fix priority (`fix_priority_label`), severity (`severity_label`), message).
-   - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is what the user types back at `/cloudaeye:implement [1,3]`, and the server resolves it against its own stored report, so a list you renumbered would aim the fix at the wrong finding.
-   - If there are findings, ask which (if any) to fix, and say they can answer with the numbers — "1 and 3", or `/cloudaeye:implement [1,3]` for a plan grounded in the code graph. Do not start editing until the user replies. After fixing, re-invoke `/cloudaeye:inspect`; the server resumes the same review session.
+   - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is how the user names the findings to fix, and the server keeps the same numbers for this review, so a list you renumbered would point at the wrong finding.
+   - If there are findings, ask which (if any) to fix, and say they can answer with the numbers, such as "1 and 3". Do not start editing until the user replies. After fixing, ask the user to type `/cloudaeye:inspect` again to check the fixes: only they can start it, and the server resumes the same review session.
 
 ## Notes
 
 - Submit analysis once, resolve its response using **Queued Result**, report the output, then stop. No fix-and-retry loop inside the skill.
 - **Bugs only.** This profile runs: logic errors, syntax/compile breaks, edge cases, input validation, concurrency safety, error handling, code clarity, naming consistency, and code signatures. Code signatures include a **compiler type check** over the AST graph, which catches callers broken by a changed definition even when those callers are in files this diff never touched — so a `code_signature` finding may point at a file you didn't edit. That's the point; don't dismiss it as out of scope. Security prompts are **not** part of it — they cost real tokens on every scanned file, so they are routed behind `/cloudaeye:security` (security surface only) and `/cloudaeye:review` (bugs + security). If the change touches authentication, input handling from untrusted sources, deserialization, secrets, crypto, LLM prompts, tool definitions, or agent orchestration, say so and suggest `/cloudaeye:security` — don't silently skip it, and don't run it uninvited.
-- **Re-inspection is user-driven.** The user may say "fix issue X and run inspect again" — just re-invoke this skill. The server resumes the same review session for the OAuth account and repository; your job on re-invocation is a sharp intent (step 2) that describes only the most recent change.
+- **Re-inspection is user-driven.** Only the user can start this command. When they say "fix issue X and run inspect again", fix it, then ask them to type `/cloudaeye:inspect`. The server resumes the same review session for the OAuth account and repository; your job on that run is a sharp intent (step 2) that describes only the most recent change.
 - Pre-commit only: the diff is `git diff` against the fork point. Committing moves `HEAD`, but the review session persists — its recorded `head` is refreshed on the next call, and prior intent and task context carry across.
 - If `inspect_diff` is unavailable (MCP not connected), warn the user and skip.

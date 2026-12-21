@@ -1,7 +1,7 @@
 ---
 name: review
 description: Full CloudAEye review — bugs and security in one pass — of the uncommitted changes in this repo, of just one file or directory of them, or of an open pull request given its number. Reports findings with file, line and severity, grouped by kind; it never edits code on its own. The widest and most expensive of the CloudAEye passes.
-when_to_use: "Use before opening a significant PR, when the user asks for a full, complete or thorough review, when they name a path to review (\"/cloudaeye:review src/auth/\"), or when they name a pull request (\"/cloudaeye:review #405\", \"review PR 12\"). For the routine check after finishing a task use /cloudaeye:inspect; for the security surface alone use /cloudaeye:security."
+disable-model-invocation: true
 argument-hint: "[path | #PR] [--critical] [--model MODEL] [--model-provider PROVIDER] [--invert-model true|false]"
 allowed-tools: Read, Grep, Glob, LS
 ---
@@ -29,7 +29,7 @@ again and again, with no pause, while `status` is `queued`, `running` or
 
 ## When to run
 
-The user invoked `/cloudaeye:review`, or asked for a full, complete or thorough review. This is the widest pass: everything `/cloudaeye:inspect` checks **plus** everything `/cloudaeye:security` checks, in one call, and it costs more than either. For the routine check after a coding task, `/cloudaeye:inspect` is the right skill.
+The user typed `/cloudaeye:review`; it never starts on its own. This is the widest pass: everything `/cloudaeye:inspect` checks **plus** everything `/cloudaeye:security` checks, in one call, and it costs more than either. For the routine check after a coding task, `/cloudaeye:inspect` is the right skill.
 
 ## What the user typed
 
@@ -113,14 +113,14 @@ arguments call for, in one turn, before step 1.
    - The `verdict` (`approve` / `request_changes`).
    - **Report what came back, not what didn't.** Don't list report types that produced no findings, don't quote timings, file counts or detector names that worked, and don't explain which prompts didn't fire. A diagnostic field the response *does* carry is there because it changes what the result means — those you report.
    - Every finding, **grouped by `report_type`** — leaked secrets first (a committed credential has a clock on it), then bugs, then application security, then LLM / AI-agent / MCP security. Within each group give file, line, fix priority (`fix_priority_label`), severity (`severity_label`), and message. The grouping is what makes a long list readable; don't flatten it.
-   - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is what the user types back at `/cloudaeye:implement [1,3]`, and the server resolves it against its own stored report, so a list you renumbered would aim the fix at the wrong finding.
+   - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is how the user names the findings to fix, and the server keeps the same numbers for this review, so a list you renumbered would point at the wrong finding.
    - The `counts` roll-up, so the user sees the shape before the detail.
-   - If there are findings, ask which (if any) to fix, and say they can answer with the numbers — "1 and 3", or `/cloudaeye:implement [1,3]` for a plan. Do not start editing until the user replies. After fixing, re-invoke this skill (the server resumes the same review session) and write a fresh intent naming the findings you addressed.
+   - If there are findings, ask which (if any) to fix, and say they can answer with the numbers, such as "1 and 3". Do not start editing until the user replies. After fixing, ask the user to type `/cloudaeye:review` again to check the fixes: only they can start it. On that run the server resumes the same review session; write a fresh intent naming the findings you addressed.
 
 ## Notes
 
 - Submit analysis once, resolve its response using **Queued Result**, report the output, then stop. No fix-and-retry loop inside the skill.
 - Expect more findings, and more low-severity ones, than `/cloudaeye:inspect`. Present them by severity within each report type so the user can triage rather than wade.
-- **What it runs:** bugs (logic errors, compile breaks, edge cases, input validation, concurrency, error handling, clarity, naming, code signatures, performance, dead imports), application security, the LLM, AI-agent and MCP security surfaces — attached server-side only to files with matching evidence, so a repository with none of that code pays nothing for them — and secrets leaked on the changed lines.
+- **What it runs:** bugs (logic errors, compile breaks, edge cases, input validation, concurrency, error handling, clarity, naming, code signatures, performance, dead imports), application security, the LLM, AI-agent and MCP security surfaces — attached server-side only to files with matching evidence, so a repository with none of that code pays nothing for them — known vulnerabilities in the dependency versions the change brings in, and secrets leaked on the changed lines.
 - **Pre-commit:** the diff is `git diff` against the fork point. Committing moves `HEAD`, but the review session persists — its recorded `head` is refreshed on the next call, and prior intent carries across.
 - If `inspect_diff` is unavailable (MCP not connected), warn the user and skip.

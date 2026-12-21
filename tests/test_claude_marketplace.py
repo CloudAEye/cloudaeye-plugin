@@ -1,5 +1,6 @@
-"""claude-marketplace/ is the release edition, what Anthropic's directory reads: it must pass the rules
-the directory applies to an organisation it has not verified, which `claude plugin validate` does not check.
+"""claude-marketplace/ is the release edition: the four commands Anthropic's directory lists, copied as they are
+into CloudAEye/cloudaeye-claude-plugin, which the directory reads. It must pass the rules the directory applies
+to an organisation it has not verified, which `claude plugin validate` does not check.
 
 Each rule is the portal's own refusal, reworded (17 Nov 2026): only Markdown, text, JSON, YAML
 and images; no file starting with #!; `allowed-tools` no wider than Read, Grep, Glob and LS; an
@@ -99,13 +100,14 @@ def test_every_guide_a_skill_reads_exists_and_every_guide_is_read():
 
 
 def test_every_upload_command_cuts_the_diff_the_same_way():
-    """Fourteen skills carry the same command; one drifting would review a different diff."""
+    """Three skills and the no-target-branch guide carry the same command; one drifting would review a
+    different diff."""
     lines = []
     for path in [*SKILLS, EDITION / "resources" / "skills" / "no-target-branch.md"]:
         lines += [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()
                   if "X-Upload-Token" in ln and ln.strip().startswith(("git -c credential.helper=", "mkdir -p .cloudaeye"))
                   and "blame" not in ln]     # create-owners uploads a blame, not a diff
-    assert len(lines) == 14
+    assert len(lines) == 4
     for line in lines:
         assert "xargs -I{} cp -p {} .cloudaeye/index && export GIT_INDEX_FILE=.cloudaeye/index && git add -N ." in line
         assert "| curl -sS --fail-with-body -K .cloudaeye/upload.curl -F 'base_sha=<-' -F 'file=@.cloudaeye/session.diff'" in line
@@ -184,20 +186,21 @@ def test_a_skill_names_curl_only_inside_its_commands():
             assert not re.search(r"\bfetch\b[^\n]{0,80}?(\||\b(re)?run\b)", line), f"{rel}: {line.strip()}"
 
 
-def test_both_editions_have_the_same_commands():
-    """The main edition (the repository root, run by the helper scripts) and this one word their skills
-    differently, so a change to a skill is made in both. What they offer must not drift: a command in one
-    and not the other is a command one set of users cannot run."""
+def test_the_release_edition_is_the_four_directory_commands():
+    """Anthropic's directory lists four commands (10 Dec 2026): a submission with all of them was held
+    as too much to read, and each command is added back on its own once the directory has passed it.
+    Each is also a main-edition command, worded for the helper scripts, so a change is made in both."""
     mains = {p.parent.name for p in ROOT.glob("skills/*/SKILL.md")}
-    assert {p.parent.name for p in SKILLS} == mains
+    release = {p.parent.name for p in SKILLS}
+    assert release == {"init", "inspect", "security", "review"}
+    assert release <= mains
 
 
-def test_both_editions_carry_one_version():
-    """One number for both editions and Cursor's manifest (19 Nov 2026): two numbers for one release meant
-    two to raise and two to explain, and 0.36.0 beside 0.34.0 read as two different products."""
+def test_the_main_edition_and_cursor_carry_one_version():
+    """One number for the main edition and Cursor's manifest (19 Nov 2026): two numbers for one release meant
+    two to raise and two to explain. The release edition numbers its own directory listing, from 0.0.1."""
     versions = {str(path.relative_to(ROOT)): json.loads(path.read_text(encoding="utf-8"))["version"]
-                for path in (ROOT / ".claude-plugin" / "plugin.json", ROOT / ".cursor-plugin" / "plugin.json",
-                             EDITION / ".claude-plugin" / "plugin.json")}
+                for path in (ROOT / ".claude-plugin" / "plugin.json", ROOT / ".cursor-plugin" / "plugin.json")}
     assert len(set(versions.values())) == 1, versions
 
 

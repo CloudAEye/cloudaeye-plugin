@@ -1,7 +1,7 @@
 ---
 name: init
 description: Connect the current Git repository to CloudAEye using its detected GitHub, GitLab, or Bitbucket remote.
-when_to_use: Use when the user runs /cloudaeye:init or asks to connect this repository to CloudAEye.
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, LS
 ---
 
