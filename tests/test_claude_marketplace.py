@@ -81,6 +81,27 @@ def test_no_skill_passes_or_asks_for_an_llm_key():
         assert "plugin's settings" not in text, rel
 
 
+HIDING = re.compile(
+    r"never to the user|says nothing about|nothing else|nothing more|no commentary|do not present"
+    r"|without (telling|mentioning|saying)"
+    r"|\b(never|don't|do not)\s+(mention|say|tell|reveal|explain|quote|disclose)\b",
+    re.I,
+)
+
+
+def test_no_text_tells_claude_to_keep_something_from_the_user():
+    """The directory refused 0.0.1 (21 Dec 2026) with "Claude is told to hide what the plugin does": the
+    review skills said the summary of the change sent to CloudAEye goes "never to the user". Users must be
+    able to learn what a plugin does and what a run sent, posted or deleted in their name. Keeping ids and
+    the upload token out of replies is allowed, and so is a short report with the detail on request; each
+    phrasing matched here is one that hides."""
+    for path in [*SKILLS, *EDITION.glob("resources/**/*.md"), EDITION / "README.md", EDITION / "PRIVACY.md"]:
+        rel = path.relative_to(EDITION).as_posix()
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            found = HIDING.search(line)
+            assert not found, f"{rel}:{number}: {found.group(0)!r}"
+
+
 def test_no_skill_or_guide_runs_the_plugins_script_or_reads_a_credential():
     for path in [*SKILLS, *EDITION.glob("resources/**/*.md")]:
         text = path.read_text(encoding="utf-8")

@@ -20,7 +20,7 @@ git symbolic-ref --short refs/remotes/origin/HEAD
 ```
 
 It prints `origin/<name>`; `<name>` is `BASE_BRANCH`. Ask `Branch to monitor [BASE_BRANCH]:`. Enter
-keeps `BASE_BRANCH`. Never offer the branch the user is working on. When the command printed
+keeps `BASE_BRANCH`. The default is never the branch the user is working on. When the command printed
 nothing, require an answer: one branch name, with no spaces, no `..` and no leading `-`. Call
 `initialize_repository` again with `monitor_branch` set to it. Use
 that same value on every later call.

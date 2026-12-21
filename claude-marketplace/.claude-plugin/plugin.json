@@ -1,7 +1,7 @@
 {
   "name": "cloudaeye",
   "displayName": "CloudAEye",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Bug and OWASP security review of your code changes in Claude Code, before you commit or on an open pull request.",
   "author": {
     "name": "CloudAEye",

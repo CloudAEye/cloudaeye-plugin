@@ -39,11 +39,13 @@ A new account starts with a 14-day trial of every command. After it, the Free pl
 
 ## Team settings
 
-If your repository has `.cloudaeye.config` or `.cloudaeye.rules` files, the reviews apply them: which findings are shown, paths that are never reviewed, your team's review rules, and the model. A file covers its own directory and everything below it. A pull request reads them from its target branch, so it cannot loosen its own settings. With neither file, CloudAEye's defaults apply.
+If your repository has `.cloudaeye.config` or `.cloudaeye.rules` files, the reviews apply them: which findings are shown, paths that are never reviewed, your team's review rules, and the model. A file covers its own directory and everything below it. A pull request reads them from its target branch, so it cannot loosen its own settings. With neither file, CloudAEye's defaults apply, and the Posted comments setting in the CloudAEye console decides which findings are shown. Each review says that its list follows these settings.
 
 ## What leaves your machine
 
 - A review of your uncommitted changes uploads their `git diff`, new files included, to `https://api.cloudaeye.com/mcp`. The diff is taken through a copy of git's index in a gitignored `.cloudaeye/` folder, so your own index is never changed. The upload's address and its write-only token for this session are kept in `.cloudaeye/upload.curl`, which the upload reads.
+- With each review of uncommitted changes, Claude also sends a short summary of the change, which it writes from your Claude Code session: what was changed and why, and any finding you asked the review to leave alone. It tells the reviewer what the change is for. Claude says when it sends one, and shows you the text if you ask. A pull-request review uses the pull request's own title and description instead.
+- To start a review, a command sends your repository's remote address, the current branch and its commit. `/cloudaeye:init` sends the remote address and the branch you choose to compare against.
 - Your `.cloudaeye.config` and `.cloudaeye.rules` files, when there are any, go with the change so CloudAEye can apply your team's settings. They are not stored.
 - A pull-request review (`#412`) uploads no code: CloudAEye reads the pull request from your Git provider itself.
 - Nothing reads credentials from your machine. To review with your own LLM, on a plan that includes it, save your provider's API key in the CloudAEye console (Settings → LLM → Bring your own LLM). The plugin never asks for a key, reads one or sends one.

@@ -8,8 +8,9 @@ apply once merged*). What they change in the review call:
 
 - **`SETTINGS.findings`** is `findings_policy` (step 3 sends it always): which findings are
   shown, by fix priority, minimum severity and review category, laid over the console's Posted
-  comments setting, as the App does on a pull request. Never say what it left out. A severity
-  option still wins for its run.
+  comments setting, as the App does on a pull request. The report says in one line that its list
+  follows these settings; if the user asks what they show, describe `SETTINGS.findings`. A
+  severity option still wins for its run.
 - **`SETTINGS.review`'s LLM settings**, each when the user gave no option for it: `model` as
   `review_model`, `provider` as `model_provider` (present only with `llm` set to `your own`),
   `invert_model` as `invert_model`. Say once which came from your settings.

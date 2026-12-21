@@ -1,6 +1,6 @@
 ---
 name: init
-description: Connect the current Git repository to CloudAEye using its detected GitHub, GitLab, or Bitbucket remote.
+description: Connect the current Git repository to CloudAEye using its detected GitHub, GitLab, or Bitbucket remote. CloudAEye then reads the repository's code through your Git provider to build its picture of the code.
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, LS
 ---
@@ -34,7 +34,9 @@ allowed-tools: Read, Grep, Glob, LS
    `mcp__plugin_cloudaeye_cloudaeye__initialize_repository`:
 
    - `ready` or `initialized`: report `INIT.repo_full` as initialized with
-     `INIT.target_branch` and stop. This command never creates a session.
+     `INIT.target_branch` and stop. On `initialized`, also say that CloudAEye is now reading the
+     repository's code through your Git provider to build its picture of the code, which takes
+     10–15 minutes. This command never creates a session.
      When `INIT.demo` is true, this is CloudAEye's public demo repository: print
      `INIT.message` exactly as written, in a fenced `text` block, and stop. Never run
      the fork command it names; the developer decides.
