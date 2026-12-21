@@ -18,9 +18,9 @@ CloudAEye reviews against its picture of the whole repository, not only the diff
 - Each command runs only when you type it. Claude never starts one on its own.
 - With no argument, a review covers your **uncommitted changes**.
 - With a path (`/cloudaeye:review src/auth/`), it reviews only the changes under that path.
-- With a pull-request number (`/cloudaeye:review #412`), it reviews that **open pull request**. The pull request must merge into your connected branch, must not come from a fork, and can change at most 50 files.
+- With a pull-request number (`/cloudaeye:review #412`), it reviews that **open GitHub pull request**. The pull request must merge into your connected branch, must not come from a fork, and can change at most 50 files.
 - `--critical`, `--high`, `--medium` or `--low` reports only findings at or above that severity.
-- Reviewing the same change a second time costs nothing.
+- Reviewing the same change again, with the same options, costs nothing.
 
 ## Get started
 
@@ -31,7 +31,7 @@ CloudAEye reviews against its picture of the whole repository, not only the diff
 
 The commands run in Claude Code opened in a Git repository with a GitHub, GitLab or Bitbucket remote. They need Git 2.30 or newer (on Windows, Git for Windows provides it, and the Bash the commands run in).
 
-**Claude Code asks before each new step, the first time.** The commands run no script of their own. A command finds your repository with a read-only `git` command, and a review of uncommitted changes uploads them with one command line that Claude Code shows you before it runs. Choose **Yes, and don't ask again** for each. The upload line asks on your first two runs, and after that nothing is asked again in that repository, in any session.
+**Claude Code asks before each new step, the first time.** The commands bring no script of their own: they run the `git` and `curl` commands written in them. A command finds your repository with a read-only `git` command, and a review of uncommitted changes uploads them with one command line that Claude Code shows you before it runs. Approve each when it is asked, or choose **Yes, and don't ask again** so Claude Code stops asking for it.
 
 ## Plans
 
@@ -43,15 +43,20 @@ If your repository has `.cloudaeye.config` or `.cloudaeye.rules` files, the revi
 
 ## What leaves your machine
 
-- A review of your uncommitted changes uploads their `git diff`, new files included, to `https://api.cloudaeye.com/mcp`. The diff is taken through a copy of git's index in a gitignored `.cloudaeye/` folder, so your own index is never changed. The upload's address and its write-only token for this session are kept in `.cloudaeye/upload.curl`, which the upload reads.
-- With each review of uncommitted changes, Claude also sends a short summary of the change, which it writes from your Claude Code session: what was changed and why, and any finding you asked the review to leave alone. It tells the reviewer what the change is for. Claude says when it sends one, and shows you the text if you ask. A pull-request review uses the pull request's own title and description instead.
-- To start a review, a command sends your repository's remote address, the current branch and its commit. `/cloudaeye:init` sends the remote address and the branch you choose to compare against.
+- A review of your uncommitted changes uploads their `git diff` to `https://api.cloudaeye.com/mcp`. New files are included unless git ignores them, so a file such as `.env` goes too if your `.gitignore` does not list it. The diff is taken through a copy of git's index, so your own index is never changed.
+- Before the upload, the command fetches the branch your change is compared against from your repository's own Git remote. It turns off git's stored credentials for that fetch so it never asks for them; when the fetch fails, Claude says the comparison used this clone's copy of the branch.
+- A gitignored `.cloudaeye/` folder in your repository keeps the diff, the copy of git's index, and `upload.curl`, which holds the upload's address and its write-only token for this session. The next review replaces them. You can delete the folder at any time.
+- When it reviews uncommitted changes that are new since the last review, Claude also sends a short summary of the change, which it writes from your Claude Code session: what was changed and why, what it touches that matters for security, and any finding or risk you asked the review to leave alone. It tells the reviewer what the change is for. Claude says when it sends one, and shows you the text if you ask. A pull-request review uses the pull request's own title and description instead.
+- To start a review, a command sends your repository's remote address, the current branch and its commit, and the commit your change is compared against. `/cloudaeye:init` sends the remote address and the branch you choose to compare against.
+- Each review also sends the options you gave it (a path, a pull-request number, a severity, a model) and what your team's settings files set.
 - Your `.cloudaeye.config` and `.cloudaeye.rules` files, when there are any, go with the change so CloudAEye can apply your team's settings. They are not stored.
-- A pull-request review (`#412`) uploads no code: CloudAEye reads the pull request from your Git provider itself.
-- Nothing reads credentials from your machine. To review with your own LLM, on a plan that includes it, save your provider's API key in the CloudAEye console (Settings → LLM → Bring your own LLM). The plugin never asks for a key, reads one or sends one.
-- The commands contact no other host, apart from your repository's own Git remote.
+- A pull-request review (`#412`) uploads no code: CloudAEye reads the pull request from GitHub itself.
+- CloudAEye reviews the code with an AI model provider; the [privacy policy](PRIVACY.md#ai-model-providers) says how that provider is chosen.
+- The plugin never asks for, reads or sends a credential of yours. To review with your own LLM, on a plan that includes it, save your provider's API key in the CloudAEye console (Settings → LLM → Bring your own LLM). The plugin never asks for a key, reads one or sends one.
+- The commands contact no host but `api.cloudaeye.com` and your repository's own Git remote.
 - When a change reviewed by `/cloudaeye:security` or `/cloudaeye:review` moves a dependency to another version, the CloudAEye service looks up that package's name and version in [OSV.dev](https://osv.dev), the public vulnerability database. It sends no code there.
-- The commands post nothing anywhere: no pull-request comment, no review request, no ticket. Findings are shown to you in Claude Code.
+- The commands post nothing anywhere: no pull-request comment, no review request, no ticket. Findings are shown to you in Claude Code. The progress lines and the advice for the next run come from the CloudAEye service, and Claude shows them as sent.
+- `/cloudaeye:init` turns on CloudAEye code review for the repository in your CloudAEye account, as connecting it in the console does. After that, anyone who can comment on a pull request there can ask CloudAEye's app for a review by commenting `@cloudaeye /review`, and the app comments its findings on that pull request. If Auto Review is turned on in the console, the app also reviews each new pull request without being asked.
 
 Sign-in needs an interactive client, so unattended CI is not supported yet.
 

@@ -1,6 +1,6 @@
 ---
 name: inspect
-description: Bug-hunting CloudAEye pass over the uncommitted changes in this repo, over one file or directory of them, or over an open pull request given its number — logic errors, edge cases, input validation, error handling, concurrency, broken signatures. Security is left to its own pass, so this is the cheap one to run after finishing a coding task. Uploads the change and a short summary of it to CloudAEye, which runs the review (a pull request is read from your Git provider instead). Reports findings; it never edits code on its own.
+description: Bug-hunting CloudAEye pass over the uncommitted changes in this repo, over one file or directory of them, or over an open GitHub pull request given its number — logic errors, edge cases, input validation, error handling, concurrency, broken signatures. Security is left to its own pass, so this is the cheap one to run after finishing a coding task. Uploads the change and a short summary of it to CloudAEye, which runs the review (a pull request is read from GitHub instead). Reports findings; it never edits code on its own.
 disable-model-invocation: true
 argument-hint: "[path | #PR] [--critical] [--model MODEL] [--model-provider PROVIDER] [--invert-model true|false]"
 allowed-tools: Read, Grep, Glob, LS
@@ -73,7 +73,7 @@ arguments call for, in one turn, before step 1.
    instead.
 
    ```bash
-   git -c credential.helper= -c core.askPass=echo fetch -q origin '<TARGET>' 2>/dev/null; mkdir -p .cloudaeye && echo '*' | tee .cloudaeye/.gitignore && printf 'url = "%s"\nheader = "X-Upload-Token:%s"\n' '<UPLOAD_URL>' '<UPLOAD_TOKEN>' | tee .cloudaeye/upload.curl && git rev-parse --git-path index | xargs -I{} cp -p {} .cloudaeye/index && export GIT_INDEX_FILE=.cloudaeye/index && git add -N . && git diff --merge-base 'origin/<TARGET>' --output=.cloudaeye/session.diff -- . && git merge-base HEAD 'origin/<TARGET>' | curl -sS --fail-with-body -K .cloudaeye/upload.curl -F 'base_sha=<-' -F 'file=@.cloudaeye/session.diff' -F 'settings=review'
+   git -c credential.helper= -c core.askPass=echo fetch -q origin '<TARGET>'; mkdir -p .cloudaeye && echo '*' | tee .cloudaeye/.gitignore && printf 'url = "%s"\nheader = "X-Upload-Token:%s"\n' '<UPLOAD_URL>' '<UPLOAD_TOKEN>' | tee .cloudaeye/upload.curl && git rev-parse --git-path index | xargs -I{} cp -p {} .cloudaeye/index && export GIT_INDEX_FILE=.cloudaeye/index && git add -N . && git diff --merge-base 'origin/<TARGET>' --output=.cloudaeye/session.diff -- . && git merge-base HEAD 'origin/<TARGET>' | curl -sS --fail-with-body -K .cloudaeye/upload.curl -F 'base_sha=<-' -F 'file=@.cloudaeye/session.diff' -F 'settings=review'
    ```
 
    It prints the upload's settings file, then the server's answer as JSON. Never print the upload token: it is a credential, like a password.
@@ -86,7 +86,9 @@ arguments call for, in one turn, before step 1.
    | `changed_files` | The changed paths (up to 20, `more_files` beyond). Take a file list from here, never from a git command of your own. |
 
    **Say which baseline applied**, in one short line with no code
-   formatting: *Baseline: <TARGET> at its fork point.* Every degraded run still produces output that looks correct, so silence
+   formatting: *Baseline: <TARGET> at its fork point.* When the command printed a `git fetch` error first,
+   `<TARGET>` could not be updated from the remote: say *Baseline: this clone's copy of <TARGET>, which
+   could not be updated, at its fork point.* Every degraded run still produces output that looks correct, so silence
    about it is the one failure mode that misleads.
 
 2. Write a one-paragraph intent summary.
@@ -104,15 +106,15 @@ arguments call for, in one turn, before step 1.
    - `profile`: `"inspect"` — **always this value from this skill.** It runs the bug categories only. Do not pass `"security"` or `"review"` here; those belong to `/cloudaeye:security` and `/cloudaeye:review`, which the user invokes deliberately.
    - whatever a guide you ran, or the `settings-guide:`, told you to pass: `min_severity`, `review_model`, `model_provider`, `invert_model`, `rules`, `context.scope_path`. Pass none of them otherwise; never default to a floor or a model nobody asked for.
    - `findings_policy`: **always.** `SETTINGS.findings` when the settings guide gave you one, else `{}`: the server lays it over the console's Posted comments setting, the team's choice of which findings to show. With a severity option, also set its `min_severity` to that level.
-   - `context`: otherwise only `pr_title` / `pr_description`. Do not pass `review_config` or `report_types`; either one overrides the profile.
+   - `context`: on a pull-request run, only `pr_title` / `pr_description`; on a working-tree run, nothing beyond what a guide named. Do not pass `review_config` or `report_types`; either one overrides the profile.
 
    You do **not** need to read the changed source files yourself before calling — the server has the post-edit contents staged and examines them with its own tooling.
 4. Report the response to the user:
    - **First: `verdict` is `error`, or the response carries a `degraded` block.** The review ran with no post-edit source staged, so every prompt saw an empty file and the secret scan never picked a detector (`secret_scan.detector: "none"` is the tell). **Report it as a failed run and stop, and never call it clean: its findings come from a review that saw no code. If the user asks for them anyway, show them with that warning.** `degraded.cause` names the upstream reason when there is one; `context_refresh.status` of `skipped`/`failed` carries it verbatim, and an expired GitHub installation token is the usual culprit. The server does not cache a degraded run, so re-running once the cause is fixed gives a real review.
    - The `verdict` (`approve` / `request_changes`).
-   - **Lead with what came back.** Report types with no findings, timings, file counts and the detectors that worked need no line of their own; if the user asks about them, or about what ran, answer from the response in full. A diagnostic field the response *does* carry is there because it changes what the result means — those you report.
+   - **Lead with what came back**, and keep what ran to a short summary: the baseline line and the findings say it. If the user asks about the rest (report types with no findings, timings, file counts, the detectors that ran), answer from the response in full. A diagnostic field the response *does* carry is there because it changes what the result means — those you report.
    - The full list of `findings` (file, line, fix priority (`fix_priority_label`), severity (`severity_label`), message).
-   - One line saying the list follows your team's choice of which findings to show: the Posted comments setting in the CloudAEye console, and the `Findings shown` settings of `.cloudaeye.config` when it has them. Findings outside that choice are not listed. If the user asks how to see more, point them to those settings.
+   - One line saying the list follows your team's choice of which findings to show: the Posted comments setting in the CloudAEye console, and the `Findings shown` settings of `.cloudaeye.config` when it has them. Findings outside that choice are not listed. If the user asks to see every finding, run step 3 again with `findings_policy` set to `{"fix_priority": ["Urgent", "Important", "Recommended", "Optional"], "min_severity": "info", "category": ["all"]}`, which shows them all, and say first that this runs the review again, which may cost another review.
    - **Print each finding with its `n`, exactly as the server numbered it** — `1.`, `2.`, `3.` — and never renumber. That number is how the user names the findings to fix, and the server keeps the same numbers for this review, so a list you renumbered would point at the wrong finding.
    - If there are findings, ask which (if any) to fix, and say they can answer with the numbers, such as "1 and 3". Do not start editing until the user replies. After fixing, ask the user to type `/cloudaeye:inspect` again to check the fixes: only they can start it, and the server resumes the same review session.
 

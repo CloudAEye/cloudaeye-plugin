@@ -10,19 +10,21 @@ covered by the [CloudAEye privacy policy](https://www.cloudaeye.com/privacy-poli
 ## What the plugin sends
 
 - **Your code change.** A command on uncommitted work uploads that change's `git diff`, new files
-  included. A command on a pull request uploads nothing from your machine: the service reads the
-  pull request from your Git provider through the integration your organisation connected.
-- **A summary of the change.** With a review of uncommitted work, Claude sends a short summary it
-  writes from your Claude Code session: what was changed and why, and any finding you asked the
-  review to leave alone. Claude says when it sends one, and shows you the text if you ask. A review
+  included unless git ignores them. A command on a pull request uploads nothing from your machine:
+  the service reads the pull request from GitHub through the integration your organisation connected.
+- **A summary of the change.** With a review of uncommitted work that is new since the last review,
+  Claude sends a short summary it writes from your Claude Code session: what was changed and why,
+  what it touches that matters for security, and any finding or risk you asked the review to leave
+  alone. Claude says when it sends one, and shows you the text if you ask. A review
   of a pull request uses the pull request's own title and description instead.
 - **Which repository and branch.** Each command sends the repository's remote address, the current
-  branch and its commit; `/cloudaeye:init` sends the remote address and the branch you choose to
+  branch and its commit, and the commit the change is compared against; `/cloudaeye:init` sends the remote address and the branch you choose to
   compare against.
 - **Your team's settings files**, when present: `.cloudaeye.config` and `.cloudaeye.rules`, sent
   with the change and read to apply your team's settings. They are not stored.
 
-The plugin reads no credentials from your machine and sends nothing to any other service.
+The plugin reads no credentials from your machine. Apart from fetching the compared branch from your
+repository's own Git remote, it contacts no other service.
 
 ## What the service receives besides
 
